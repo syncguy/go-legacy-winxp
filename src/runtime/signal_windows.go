@@ -19,6 +19,9 @@ const (
 )
 
 func preventErrorDialogs() {
+	if _GetErrorMode == nil {
+		return
+	}
 	errormode := stdcall0(_GetErrorMode)
 	stdcall1(_SetErrorMode, errormode|_SEM_FAILCRITICALERRORS|_SEM_NOGPFAULTERRORBOX|_SEM_NOOPENFILEERRORBOX)
 
@@ -33,6 +36,9 @@ func preventErrorDialogs() {
 
 // enableWER re-enables Windows error reporting without fault reporting UI.
 func enableWER() {
+	if _GetErrorMode == nil {
+		return
+	}
 	// re-enable Windows Error Reporting
 	errormode := stdcall0(_GetErrorMode)
 	if errormode&_SEM_NOGPFAULTERRORBOX != 0 {
@@ -454,6 +460,9 @@ func crash() {
 //
 //go:nosplit
 func dieFromException(info *exceptionrecord, r *context) {
+	if _RaiseFailFastException == nil {
+		throw("runtime.dieFromException: unhandled exception (XP-compatible fallback)")
+	}
 	if info == nil {
 		gp := getg()
 		if gp.sig != 0 {
