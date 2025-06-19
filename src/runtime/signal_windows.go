@@ -20,6 +20,7 @@ const (
 
 func preventErrorDialogs() {
 	if _GetErrorMode == nil {
+		stdcall1(_SetErrorMode, _SEM_FAILCRITICALERRORS|_SEM_NOGPFAULTERRORBOX|_SEM_NOOPENFILEERRORBOX)
 		return
 	}
 	errormode := stdcall0(_GetErrorMode)
