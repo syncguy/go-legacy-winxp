@@ -1,0 +1,748 @@
+# Source: 4e86d20be52c0db0174ae94a61e851adfe2490e2; src tree 13d8d9905acc485962964bbc2d66b11a50f8d017
+# GitHub CI run 52566729210 job 162647882973, full native dist package-phase output only.
+# package	status	original output
+archive/tar	PASS	2.025s
+archive/zip	PASS	94.936s
+bufio	PASS	0.860s
+bytes	PASS	6.848s
+cmp	PASS	0.163s
+compress/bzip2	PASS	1.117s
+compress/flate	PASS	34.658s
+compress/gzip	PASS	2.773s
+compress/lzw	PASS	0.642s
+compress/zlib	PASS	2.294s
+container/heap	PASS	0.051s
+container/list	PASS	0.033s
+container/ring	PASS	0.073s
+context	PASS	0.312s
+crypto	PASS	1.444s
+crypto/aes	PASS	0.040s
+crypto/cipher	PASS	44.285s
+crypto/des	PASS	0.045s
+crypto/dsa	PASS	17.059s
+crypto/ecdh	PASS	24.644s
+crypto/ecdsa	PASS	26.405s
+crypto/ed25519	PASS	5.756s
+crypto/elliptic	PASS	0.485s
+crypto/fips140	PASS	0.055s
+crypto/hkdf	PASS	4.094s
+crypto/hmac	PASS	4.312s
+crypto/hpke	PASS	1.988s
+crypto/internal/boring	PASS	0.038s
+crypto/internal/boring/bbig	NO_TEST_FILES	[no test files]
+crypto/internal/boring/bcache	PASS	0.132s
+crypto/internal/boring/sig	NO_TEST_FILES	[no test files]
+crypto/internal/constanttime	NO_TEST_FILES	[no test files]
+crypto/internal/cryptotest	PASS	3.644s
+crypto/internal/cryptotest/wycheproof	NO_TEST_FILES	[no test files]
+crypto/internal/cryptotest/x509limbo	NO_TEST_FILES	[no test files]
+crypto/internal/entropy	NO_TEST_FILES	[no test files]
+crypto/internal/entropy/v1.0.0	NO_TEST_FILES	[no test files]
+crypto/internal/fips140	PASS	0.036s
+crypto/internal/fips140/aes	PASS	0.046s
+crypto/internal/fips140/aes/gcm	OK_NO_TESTS	0.027s [no tests to run]
+crypto/internal/fips140/alias	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/bigmod	PASS	0.092s
+crypto/internal/fips140/check	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/check/checktest	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/drbg	OK_NO_TESTS	0.069s [no tests to run]
+crypto/internal/fips140/ecdh	PASS	0.061s
+crypto/internal/fips140/ecdsa	PASS	0.065s
+crypto/internal/fips140/ed25519	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/edwards25519	PASS	4.764s
+crypto/internal/fips140/edwards25519/field	PASS	4.785s
+crypto/internal/fips140/hkdf	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/hmac	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/mldsa	PASS	21.822s
+crypto/internal/fips140/mlkem	PASS	0.361s
+crypto/internal/fips140/nistec	OK_NO_TESTS	0.025s [no tests to run]
+crypto/internal/fips140/nistec/fiat	OK_NO_TESTS	0.025s [no tests to run]
+crypto/internal/fips140/pbkdf2	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/rsa	PASS	0.112s
+crypto/internal/fips140/sha256	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/sha3	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/sha512	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/ssh	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/subtle	PASS	0.029s
+crypto/internal/fips140/tls12	NO_TEST_FILES	[no test files]
+crypto/internal/fips140/tls13	NO_TEST_FILES	[no test files]
+crypto/internal/fips140cache	PASS	0.117s
+crypto/internal/fips140deps	PASS	0.532s
+crypto/internal/fips140deps/byteorder	NO_TEST_FILES	[no test files]
+crypto/internal/fips140deps/cpu	NO_TEST_FILES	[no test files]
+crypto/internal/fips140deps/godebug	NO_TEST_FILES	[no test files]
+crypto/internal/fips140deps/time	NO_TEST_FILES	[no test files]
+crypto/internal/fips140hash	NO_TEST_FILES	[no test files]
+crypto/internal/fips140only	PASS	0.968s
+crypto/internal/fips140test	PASS	98.435s
+crypto/internal/impl	NO_TEST_FILES	[no test files]
+crypto/internal/rand	NO_TEST_FILES	[no test files]
+crypto/internal/randutil	NO_TEST_FILES	[no test files]
+crypto/internal/sysrand	PASS	0.150s
+crypto/internal/sysrand/internal/seccomp	NO_TEST_FILES	[no test files]
+crypto/md5	PASS	0.064s
+crypto/mldsa	PASS	98.793s
+crypto/mlkem	PASS	25.880s
+crypto/mlkem/mlkemtest	NO_TEST_FILES	[no test files]
+crypto/pbkdf2	PASS	9.412s
+crypto/rand	PASS	0.256s
+crypto/rc4	PASS	0.144s
+crypto/rsa	PASS	78.661s
+crypto/sha1	PASS	0.176s
+crypto/sha256	PASS	0.170s
+crypto/sha3	PASS	8.742s
+crypto/sha512	PASS	0.210s
+crypto/subtle	PASS	3.055s
+crypto/tls	PASS	241.395s
+crypto/tls/internal/fips140tls	NO_TEST_FILES	[no test files]
+crypto/x509	PASS	15.438s
+crypto/x509/pkix	NO_TEST_FILES	[no test files]
+database/sql	PASS	0.268s
+database/sql/driver	PASS	0.050s
+database/sql/internal	NO_TEST_FILES	[no test files]
+debug/buildinfo	PASS	14.972s
+debug/dwarf	PASS	0.119s
+debug/elf	PASS	0.206s
+debug/gosym	PASS	10.039s
+debug/macho	PASS	0.082s
+debug/pe	PASS	13.705s
+debug/plan9obj	PASS	0.051s
+embed	OK_NO_TESTS	0.083s [no tests to run]
+embed/internal/embedtest	PASS	0.079s
+encoding	NO_TEST_FILES	[no test files]
+encoding/ascii85	PASS	0.044s
+encoding/asn1	PASS	1.831s
+encoding/base32	PASS	0.072s
+encoding/base64	PASS	0.043s
+encoding/binary	PASS	0.141s
+encoding/csv	PASS	0.040s
+encoding/gob	PASS	3.708s
+encoding/hex	PASS	0.074s
+encoding/json	PASS	1.784s
+encoding/json/internal	NO_TEST_FILES	[no test files]
+encoding/json/internal/jsonflags	PASS	0.083s
+encoding/json/internal/jsonopts	PASS	0.087s
+encoding/json/internal/jsontest	NO_TEST_FILES	[no test files]
+encoding/json/internal/jsonwire	PASS	0.183s
+encoding/json/jsontext	PASS	1.972s
+encoding/json/v2	PASS	2.357s
+encoding/pem	PASS	0.370s
+encoding/xml	PASS	11.240s
+errors	PASS	0.037s
+expvar	PASS	0.036s
+flag	PASS	0.147s
+fmt	PASS	0.261s
+go/ast	PASS	0.038s
+go/build	PASS	14.065s
+go/build/constraint	PASS	0.050s
+go/constant	PASS	0.059s
+go/doc	PASS	0.214s
+go/doc/comment	PASS	4.314s
+go/format	PASS	0.040s
+go/importer	PASS	1.024s
+go/internal/gccgoimporter	PASS	0.130s
+go/internal/gcimporter	PASS	327.650s
+go/internal/srcimporter	PASS	21.284s
+go/parser	PASS	14.938s
+go/printer	PASS	0.336s
+go/scanner	PASS	0.071s
+go/token	PASS	0.078s
+go/types	PASS	73.457s
+go/version	PASS	0.026s
+hash	PASS	0.028s
+hash/adler32	PASS	0.029s
+hash/crc32	PASS	0.041s
+hash/crc64	PASS	0.036s
+hash/fnv	PASS	0.038s
+hash/maphash	PASS	32.790s
+html	PASS	0.069s
+html/template	PASS	0.424s
+image	PASS	0.329s
+image/color	PASS	0.063s
+image/color/palette	NO_TEST_FILES	[no test files]
+image/draw	PASS	0.217s
+image/gif	PASS	14.981s
+image/internal/imageutil	NO_TEST_FILES	[no test files]
+image/jpeg	PASS	6.977s
+image/png	PASS	0.840s
+index/suffixarray	PASS	107.792s
+internal/abi	PASS	0.733s
+internal/asan	NO_TEST_FILES	[no test files]
+internal/bisect	NO_TEST_FILES	[no test files]
+internal/buildcfg	PASS	0.038s
+internal/bytealg	NO_TEST_FILES	[no test files]
+internal/byteorder	NO_TEST_FILES	[no test files]
+internal/cfg	NO_TEST_FILES	[no test files]
+internal/chacha8rand	PASS	0.024s
+internal/copyright	PASS	0.649s
+internal/coverage	NO_TEST_FILES	[no test files]
+internal/coverage/calloc	NO_TEST_FILES	[no test files]
+internal/coverage/cfile	PASS	137.663s
+internal/coverage/cformat	PASS	0.056s
+internal/coverage/cmerge	PASS	0.083s
+internal/coverage/decodecounter	NO_TEST_FILES	[no test files]
+internal/coverage/decodemeta	NO_TEST_FILES	[no test files]
+internal/coverage/encodecounter	NO_TEST_FILES	[no test files]
+internal/coverage/encodemeta	NO_TEST_FILES	[no test files]
+internal/coverage/pods	PASS	0.086s
+internal/coverage/rtcov	NO_TEST_FILES	[no test files]
+internal/coverage/slicereader	PASS	0.080s
+internal/coverage/slicewriter	PASS	0.051s
+internal/coverage/stringtab	NO_TEST_FILES	[no test files]
+internal/coverage/test	PASS	0.088s
+internal/coverage/uleb128	NO_TEST_FILES	[no test files]
+internal/cpu	PASS	0.023s
+internal/dag	PASS	0.029s
+internal/diff	PASS	0.071s
+internal/exportdata	NO_TEST_FILES	[no test files]
+internal/filepathlite	NO_TEST_FILES	[no test files]
+internal/fmtsort	PASS	0.052s
+internal/fuzz	PASS	0.100s
+internal/gate	PASS	0.079s
+internal/goarch	NO_TEST_FILES	[no test files]
+internal/godebug	PASS	2.153s
+internal/godebugs	PASS	14.887s
+internal/goexperiment	NO_TEST_FILES	[no test files]
+internal/goos	NO_TEST_FILES	[no test files]
+internal/goroot	NO_TEST_FILES	[no test files]
+internal/gover	PASS	0.036s
+internal/goversion	NO_TEST_FILES	[no test files]
+internal/lazyregexp	NO_TEST_FILES	[no test files]
+internal/lazytemplate	NO_TEST_FILES	[no test files]
+internal/mediatype	PASS	0.028s
+internal/msan	NO_TEST_FILES	[no test files]
+internal/nettest	PASS	0.067s
+internal/nettrace	NO_TEST_FILES	[no test files]
+internal/obscuretestdata	NO_TEST_FILES	[no test files]
+internal/oserror	NO_TEST_FILES	[no test files]
+internal/pkgbits	PASS	0.043s
+internal/platform	PASS	1.009s
+internal/poll	PASS	0.708s
+internal/profile	PASS	0.084s
+internal/profilerecord	NO_TEST_FILES	[no test files]
+internal/race	NO_TEST_FILES	[no test files]
+internal/reflectlite	PASS	0.062s
+internal/runtime/atomic	PASS	1.199s
+internal/runtime/cgobench	OK_NO_TESTS	0.045s [no tests to run]
+internal/runtime/cgroup	PASS	0.082s
+internal/runtime/exithook	NO_TEST_FILES	[no test files]
+internal/runtime/gc	NO_TEST_FILES	[no test files]
+internal/runtime/gc/internal/gen	NO_TEST_FILES	[no test files]
+internal/runtime/gc/scan	PASS	0.031s
+internal/runtime/maps	PASS	0.764s
+internal/runtime/math	PASS	0.102s
+internal/runtime/pprof/label	NO_TEST_FILES	[no test files]
+internal/runtime/startlinetest	NO_TEST_FILES	[no test files]
+internal/runtime/sys	PASS	0.063s
+internal/runtime/syscall/windows	NO_TEST_FILES	[no test files]
+internal/runtime/wasitest	PASS	0.078s
+internal/saferio	PASS	0.299s
+internal/singleflight	PASS	0.080s
+internal/strconv	PASS	1.086s
+internal/stringslite	NO_TEST_FILES	[no test files]
+internal/sync	PASS	0.621s
+internal/synctest	PASS	1.798s
+internal/syscall/execenv	NO_TEST_FILES	[no test files]
+internal/syscall/unix	PASS	0.033s
+internal/syscall/windows	PASS	0.155s
+internal/syscall/windows/registry	PASS	0.046s
+internal/syscall/windows/sysdll	NO_TEST_FILES	[no test files]
+internal/sysinfo	PASS	0.029s
+internal/syslist	NO_TEST_FILES	[no test files]
+internal/testenv	PASS	0.766s
+internal/testhash	NO_TEST_FILES	[no test files]
+internal/testlog	NO_TEST_FILES	[no test files]
+internal/testpty	NO_TEST_FILES	[no test files]
+internal/trace	PASS	44.566s
+internal/trace/internal/testgen	NO_TEST_FILES	[no test files]
+internal/trace/internal/tracev1	PASS	0.302s
+internal/trace/raw	NO_TEST_FILES	[no test files]
+internal/trace/testtrace	PASS	0.054s
+internal/trace/tracev2	PASS	0.034s
+internal/trace/traceviewer	NO_TEST_FILES	[no test files]
+internal/trace/traceviewer/format	NO_TEST_FILES	[no test files]
+internal/trace/version	NO_TEST_FILES	[no test files]
+internal/txtar	NO_TEST_FILES	[no test files]
+internal/types/errors	PASS	1.366s
+internal/unsafeheader	PASS	0.034s
+internal/xcoff	PASS	0.073s
+internal/zstd	PASS	0.654s
+io	PASS	0.102s
+io/fs	PASS	0.443s
+io/ioutil	PASS	0.043s
+iter	PASS	0.034s
+log	PASS	0.683s
+log/internal	NO_TEST_FILES	[no test files]
+log/slog	PASS	0.448s
+log/slog/internal	NO_TEST_FILES	[no test files]
+log/slog/internal/benchmarks	PASS	0.036s
+log/slog/internal/buffer	PASS	0.035s
+log/syslog	NO_TEST_FILES	[no test files]
+maps	PASS	0.031s
+math	PASS	0.065s
+math/big	PASS	15.800s
+math/big/internal/asmgen	PASS	0.054s
+math/bits	PASS	0.035s
+math/cmplx	PASS	0.025s
+math/rand	PASS	4.137s
+math/rand/v2	PASS	4.003s
+mime	PASS	0.130s
+mime/multipart	PASS	0.941s
+mime/quotedprintable	PASS	0.672s
+net	PASS	98.682s
+net/http	PASS	17.502s
+net/http/cgi	PASS	0.742s
+net/http/cookiejar	PASS	0.037s
+net/http/fcgi	PASS	0.234s
+net/http/httptest	PASS	0.131s
+net/http/httptrace	PASS	0.034s
+net/http/httputil	PASS	0.857s
+net/http/internal	PASS	0.160s
+net/http/internal/ascii	PASS	0.024s
+net/http/internal/http2	PASS	4.455s
+net/http/internal/httpcommon	NO_TEST_FILES	[no test files]
+net/http/internal/httpsfv	NO_TEST_FILES	[no test files]
+net/http/internal/testcert	NO_TEST_FILES	[no test files]
+net/http/pprof	PASS	7.123s
+net/internal/cgotest	PASS	0.017s
+net/internal/socktest	NO_TEST_FILES	[no test files]
+net/mail	PASS	0.054s
+net/netip	PASS	0.825s
+net/rpc	PASS	0.120s
+net/rpc/jsonrpc	PASS	0.032s
+net/smtp	PASS	0.048s
+net/textproto	PASS	0.053s
+net/url	PASS	0.065s
+os	PASS	110.924s
+os/exec	PASS	6.675s
+os/exec/internal/fdtest	PASS	0.035s
+os/signal	PASS	0.550s
+os/user	PASS	0.248s
+path	PASS	0.034s
+path/filepath	PASS	24.219s
+plugin	PASS	0.040s
+reflect	PASS	1.642s
+reflect/internal/example1	NO_TEST_FILES	[no test files]
+reflect/internal/example2	NO_TEST_FILES	[no test files]
+regexp	PASS	16.122s
+regexp/syntax	PASS	0.951s
+runtime	PASS	380.427s
+runtime/cgo	PASS	0.038s
+runtime/coverage	NO_TEST_FILES	[no test files]
+runtime/debug	PASS	0.130s
+runtime/metrics	PASS	0.041s
+runtime/pprof	PASS	110.665s
+runtime/race	NO_TEST_FILES	[no test files]
+runtime/race/internal/amd64v1	NO_TEST_FILES	[no test files]
+runtime/trace	PASS	6.608s
+slices	PASS	0.331s
+sort	PASS	0.540s
+strconv	PASS	0.310s
+strings	PASS	0.765s
+structs	NO_TEST_FILES	[no test files]
+sync	PASS	3.435s
+sync/atomic	PASS	87.543s
+syscall	PASS	7.848s
+testing	PASS	27.628s
+testing/cryptotest	PASS	0.054s
+testing/fstest	PASS	0.127s
+testing/internal/testdeps	NO_TEST_FILES	[no test files]
+testing/iotest	PASS	0.080s
+testing/quick	PASS	0.064s
+testing/slogtest	PASS	0.112s
+testing/synctest	PASS	0.200s
+text/scanner	PASS	0.046s
+text/tabwriter	PASS	0.038s
+text/template	PASS	1.312s
+text/template/parse	PASS	0.092s
+time	PASS	365.763s
+time/tzdata	NO_TEST_FILES	[no test files]
+unicode	PASS	0.032s
+unicode/utf16	PASS	0.060s
+unicode/utf8	PASS	0.035s
+unique	PASS	0.185s
+unsafe	NO_TEST_FILES	[no test files]
+uuid	PASS	0.035s
+vendor/golang.org/x/crypto/chacha20	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/crypto/chacha20poly1305	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/crypto/cryptobyte	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/crypto/cryptobyte/asn1	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/crypto/hkdf	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/crypto/internal/alias	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/crypto/internal/poly1305	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/dns/dnsmessage	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/http/httpguts	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/http/httpproxy	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/http2/hpack	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/http3	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/idna	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/internal/http3	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/internal/httpcommon	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/internal/quic/quicwire	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/nettest	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/net/quic	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/sys/cpu	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/text/secure/bidirule	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/text/transform	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/text/unicode/bidi	NO_TEST_FILES	[no test files]
+vendor/golang.org/x/text/unicode/norm	NO_TEST_FILES	[no test files]
+weak	PASS	1.101s
+cmd/addr2line	PASS	1.830s
+cmd/api	PASS	22.943s
+cmd/asm	NO_TEST_FILES	[no test files]
+cmd/asm/internal/arch	NO_TEST_FILES	[no test files]
+cmd/asm/internal/asm	PASS	1.180s
+cmd/asm/internal/flags	NO_TEST_FILES	[no test files]
+cmd/asm/internal/lex	PASS	0.028s
+cmd/buildid	NO_TEST_FILES	[no test files]
+cmd/cgo	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/cgotest	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/swig	FAIL	17.984s
+cmd/cgo/internal/test	PASS	0.744s
+cmd/cgo/internal/test/gcc68255	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue23555a	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue23555b	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue26213	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue26430	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue26743	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue27054	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue27340	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue29563	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue30527	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue41761a	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue43639	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue52611a	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue52611b	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue76861	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue8756	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue8828	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue9026	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue9510a	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/test/issue9510b	NO_TEST_FILES	[no test files]
+cmd/cgo/internal/testcarchive	PASS	25.727s
+cmd/cgo/internal/testcshared	PASS	16.708s
+cmd/cgo/internal/testerrors	PASS	49.959s
+cmd/cgo/internal/testfortran	PASS	2.069s
+cmd/cgo/internal/testgodefs	PASS	2.803s
+cmd/cgo/internal/testlife	PASS	1.998s
+cmd/cgo/internal/testnocgo	PASS	0.022s
+cmd/cgo/internal/testout	PASS	0.794s
+cmd/cgo/internal/testplugin	PASS	0.035s
+cmd/cgo/internal/testsanitizers	OK_NO_TESTS	0.043s [no tests to run]
+cmd/cgo/internal/testshared	PASS	0.092s
+cmd/cgo/internal/testso	PASS	12.908s
+cmd/cgo/internal/teststdio	PASS	19.458s
+cmd/cgo/internal/testtls	PASS	0.047s
+cmd/compile	PASS	32.756s
+cmd/compile/internal/abi	NO_TEST_FILES	[no test files]
+cmd/compile/internal/abt	PASS	0.027s
+cmd/compile/internal/amd64	PASS	0.061s
+cmd/compile/internal/arm	NO_TEST_FILES	[no test files]
+cmd/compile/internal/arm64	NO_TEST_FILES	[no test files]
+cmd/compile/internal/base	PASS	0.024s
+cmd/compile/internal/bitvec	NO_TEST_FILES	[no test files]
+cmd/compile/internal/bloop	NO_TEST_FILES	[no test files]
+cmd/compile/internal/compare	PASS	0.028s
+cmd/compile/internal/coverage	NO_TEST_FILES	[no test files]
+cmd/compile/internal/deadlocals	NO_TEST_FILES	[no test files]
+cmd/compile/internal/devirtualize	PASS	0.028s
+cmd/compile/internal/dwarfgen	PASS	1.109s
+cmd/compile/internal/escape	NO_TEST_FILES	[no test files]
+cmd/compile/internal/gc	NO_TEST_FILES	[no test files]
+cmd/compile/internal/importer	PASS	105.642s
+cmd/compile/internal/inline	NO_TEST_FILES	[no test files]
+cmd/compile/internal/inline/inlheur	PASS	1.348s
+cmd/compile/internal/inline/interleaved	NO_TEST_FILES	[no test files]
+cmd/compile/internal/ir	PASS	0.029s
+cmd/compile/internal/liveness	PASS	0.051s
+cmd/compile/internal/logopt	PASS	1.016s
+cmd/compile/internal/loong64	NO_TEST_FILES	[no test files]
+cmd/compile/internal/loopvar	PASS	0.035s
+cmd/compile/internal/midway	NO_TEST_FILES	[no test files]
+cmd/compile/internal/mips	NO_TEST_FILES	[no test files]
+cmd/compile/internal/mips64	NO_TEST_FILES	[no test files]
+cmd/compile/internal/noder	PASS	0.034s
+cmd/compile/internal/objw	NO_TEST_FILES	[no test files]
+cmd/compile/internal/pgoir	NO_TEST_FILES	[no test files]
+cmd/compile/internal/pkginit	NO_TEST_FILES	[no test files]
+cmd/compile/internal/ppc64	NO_TEST_FILES	[no test files]
+cmd/compile/internal/rangefunc	PASS	0.043s
+cmd/compile/internal/reflectdata	OK_NO_TESTS	0.034s [no tests to run]
+cmd/compile/internal/riscv64	NO_TEST_FILES	[no test files]
+cmd/compile/internal/rttype	NO_TEST_FILES	[no test files]
+cmd/compile/internal/s390x	NO_TEST_FILES	[no test files]
+cmd/compile/internal/slice	NO_TEST_FILES	[no test files]
+cmd/compile/internal/ssa	PASS	65.965s
+cmd/compile/internal/ssagen	PASS	0.038s
+cmd/compile/internal/staticdata	NO_TEST_FILES	[no test files]
+cmd/compile/internal/staticinit	NO_TEST_FILES	[no test files]
+cmd/compile/internal/syntax	PASS	6.408s
+cmd/compile/internal/test	PASS	97.133s
+cmd/compile/internal/typebits	NO_TEST_FILES	[no test files]
+cmd/compile/internal/typecheck	PASS	0.823s
+cmd/compile/internal/types	PASS	0.032s
+cmd/compile/internal/types2	PASS	56.565s
+cmd/compile/internal/walk	NO_TEST_FILES	[no test files]
+cmd/compile/internal/wasm	NO_TEST_FILES	[no test files]
+cmd/compile/internal/x86	NO_TEST_FILES	[no test files]
+cmd/covdata	PASS	3.466s
+cmd/cover	PASS	14.902s
+cmd/dist	PASS	0.066s
+cmd/distpack	PASS	0.076s
+cmd/fix	NO_TEST_FILES	[no test files]
+cmd/go	FAIL	600.473s
+cmd/go/internal/auth	PASS	0.053s
+cmd/go/internal/base	NO_TEST_FILES	[no test files]
+cmd/go/internal/bug	NO_TEST_FILES	[no test files]
+cmd/go/internal/cache	PASS	122.665s
+cmd/go/internal/cacheprog	NO_TEST_FILES	[no test files]
+cmd/go/internal/cfg	OK_NO_TESTS	0.100s [no tests to run]
+cmd/go/internal/clean	NO_TEST_FILES	[no test files]
+cmd/go/internal/cmdflag	NO_TEST_FILES	[no test files]
+cmd/go/internal/doc	PASS	0.880s
+cmd/go/internal/envcmd	PASS	0.337s
+cmd/go/internal/fips140	PASS	0.250s
+cmd/go/internal/fmtcmd	NO_TEST_FILES	[no test files]
+cmd/go/internal/fsys	PASS	1.139s
+cmd/go/internal/generate	PASS	0.129s
+cmd/go/internal/get	PASS	0.120s
+cmd/go/internal/gover	PASS	0.100s
+cmd/go/internal/help	NO_TEST_FILES	[no test files]
+cmd/go/internal/imports	PASS	0.186s
+cmd/go/internal/list	NO_TEST_FILES	[no test files]
+cmd/go/internal/load	PASS	0.123s
+cmd/go/internal/lockedfile	PASS	12.610s
+cmd/go/internal/lockedfile/internal/filelock	PASS	0.167s
+cmd/go/internal/mmap	PASS	0.051s
+cmd/go/internal/modcmd	NO_TEST_FILES	[no test files]
+cmd/go/internal/modfetch	PASS	64.871s
+cmd/go/internal/modfetch/codehost	PASS	53.970s
+cmd/go/internal/modfetch/zip_sum_test	PASS	0.120s
+cmd/go/internal/modget	NO_TEST_FILES	[no test files]
+cmd/go/internal/modindex	PASS	0.649s
+cmd/go/internal/modinfo	NO_TEST_FILES	[no test files]
+cmd/go/internal/modload	PASS	138.627s
+cmd/go/internal/mvs	PASS	0.291s
+cmd/go/internal/run	NO_TEST_FILES	[no test files]
+cmd/go/internal/search	NO_TEST_FILES	[no test files]
+cmd/go/internal/str	PASS	0.088s
+cmd/go/internal/telemetrycmd	NO_TEST_FILES	[no test files]
+cmd/go/internal/telemetrystats	NO_TEST_FILES	[no test files]
+cmd/go/internal/test	PASS	0.401s
+cmd/go/internal/test/internal/genflags	NO_TEST_FILES	[no test files]
+cmd/go/internal/tool	NO_TEST_FILES	[no test files]
+cmd/go/internal/toolchain	PASS	0.089s
+cmd/go/internal/trace	NO_TEST_FILES	[no test files]
+cmd/go/internal/vcs	PASS	0.359s
+cmd/go/internal/vcweb	PASS	0.316s
+cmd/go/internal/vcweb/vcstest	PASS	57.143s
+cmd/go/internal/version	NO_TEST_FILES	[no test files]
+cmd/go/internal/verylongtest	FAIL	600.180s
+cmd/go/internal/vet	NO_TEST_FILES	[no test files]
+cmd/go/internal/web	PASS	0.049s
+cmd/go/internal/web/intercept	NO_TEST_FILES	[no test files]
+cmd/go/internal/work	PASS	4.374s
+cmd/go/internal/workcmd	NO_TEST_FILES	[no test files]
+cmd/gofmt	PASS	21.338s
+cmd/internal/archive	PASS	9.235s
+cmd/internal/bio	NO_TEST_FILES	[no test files]
+cmd/internal/bootstrap_test	FAIL	660.298s
+cmd/internal/browser	NO_TEST_FILES	[no test files]
+cmd/internal/buildid	PASS	0.296s
+cmd/internal/codesign	NO_TEST_FILES	[no test files]
+cmd/internal/cov	PASS	3.002s
+cmd/internal/cov/covcmd	NO_TEST_FILES	[no test files]
+cmd/internal/disasm	NO_TEST_FILES	[no test files]
+cmd/internal/dwarf	PASS	0.074s
+cmd/internal/edit	PASS	0.454s
+cmd/internal/fuzztest	FAIL	579.932s
+cmd/internal/gcprog	NO_TEST_FILES	[no test files]
+cmd/internal/goobj	PASS	19.288s
+cmd/internal/hash	NO_TEST_FILES	[no test files]
+cmd/internal/macho	NO_TEST_FILES	[no test files]
+cmd/internal/moddeps	PASS	416.410s
+cmd/internal/obj	PASS	9.527s
+cmd/internal/obj/arm	NO_TEST_FILES	[no test files]
+cmd/internal/obj/arm64	PASS	7.446s
+cmd/internal/obj/loong64	PASS	11.212s
+cmd/internal/obj/mips	NO_TEST_FILES	[no test files]
+cmd/internal/obj/ppc64	PASS	19.292s
+cmd/internal/obj/riscv	PASS	44.397s
+cmd/internal/obj/s390x	PASS	0.114s
+cmd/internal/obj/wasm	NO_TEST_FILES	[no test files]
+cmd/internal/obj/x86	PASS	12.785s
+cmd/internal/objabi	PASS	0.132s
+cmd/internal/objfile	NO_TEST_FILES	[no test files]
+cmd/internal/osinfo	NO_TEST_FILES	[no test files]
+cmd/internal/par	PASS	0.047s
+cmd/internal/pathcache	NO_TEST_FILES	[no test files]
+cmd/internal/pgo	PASS	0.291s
+cmd/internal/pkgpath	PASS	0.292s
+cmd/internal/pkgpattern	PASS	0.037s
+cmd/internal/quoted	PASS	0.037s
+cmd/internal/robustio	NO_TEST_FILES	[no test files]
+cmd/internal/script	PASS	0.062s
+cmd/internal/script/scripttest	NO_TEST_FILES	[no test files]
+cmd/internal/src	PASS	0.041s
+cmd/internal/sys	PASS	0.108s
+cmd/internal/telemetry	NO_TEST_FILES	[no test files]
+cmd/internal/telemetry/counter	NO_TEST_FILES	[no test files]
+cmd/internal/test2json	PASS	5.948s
+cmd/link	PASS	116.491s
+cmd/link/internal/amd64	NO_TEST_FILES	[no test files]
+cmd/link/internal/arm	NO_TEST_FILES	[no test files]
+cmd/link/internal/arm64	NO_TEST_FILES	[no test files]
+cmd/link/internal/benchmark	PASS	0.422s
+cmd/link/internal/dwtest	NO_TEST_FILES	[no test files]
+cmd/link/internal/ld	PASS	105.847s
+cmd/link/internal/loadelf	NO_TEST_FILES	[no test files]
+cmd/link/internal/loader	PASS	0.069s
+cmd/link/internal/loadmacho	NO_TEST_FILES	[no test files]
+cmd/link/internal/loadpe	NO_TEST_FILES	[no test files]
+cmd/link/internal/loadxcoff	NO_TEST_FILES	[no test files]
+cmd/link/internal/loong64	NO_TEST_FILES	[no test files]
+cmd/link/internal/mips	NO_TEST_FILES	[no test files]
+cmd/link/internal/mips64	NO_TEST_FILES	[no test files]
+cmd/link/internal/ppc64	NO_TEST_FILES	[no test files]
+cmd/link/internal/riscv64	NO_TEST_FILES	[no test files]
+cmd/link/internal/s390x	NO_TEST_FILES	[no test files]
+cmd/link/internal/sym	NO_TEST_FILES	[no test files]
+cmd/link/internal/wasm	NO_TEST_FILES	[no test files]
+cmd/link/internal/x86	NO_TEST_FILES	[no test files]
+cmd/nm	PASS	31.086s
+cmd/objdump	PASS	34.676s
+cmd/pack	PASS	11.128s
+cmd/pprof	PASS	11.604s
+cmd/preprofile	NO_TEST_FILES	[no test files]
+cmd/relnote	PASS	0.069s
+cmd/test2json	NO_TEST_FILES	[no test files]
+cmd/trace	PASS	0.165s
+cmd/vendor/github.com/google/pprof/driver	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/internal/binutils	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/internal/driver	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/internal/elfexec	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/internal/graph	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/internal/measurement	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/internal/plugin	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/internal/report	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/internal/symbolizer	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/internal/symbolz	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/internal/transport	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/profile	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/google/pprof/third_party/svgpan	NO_TEST_FILES	[no test files]
+cmd/vendor/github.com/ianlancetaylor/demangle	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/arch/arm/armasm	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/arch/arm64/arm64asm	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/arch/loong64/loong64asm	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/arch/ppc64/ppc64asm	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/arch/riscv64/riscv64asm	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/arch/s390x/s390xasm	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/arch/x86/x86asm	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/build/relnote	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/mod/internal/lazyregexp	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/mod/modfile	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/mod/module	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/mod/semver	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/mod/sumdb	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/mod/sumdb/dirhash	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/mod/sumdb/note	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/mod/sumdb/tlog	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/mod/zip	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/sync/errgroup	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/sync/semaphore	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/sys/unix	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/sys/windows	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/telemetry	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/telemetry/counter	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/telemetry/counter/countertest	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/telemetry/internal/config	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/telemetry/internal/configstore	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/telemetry/internal/counter	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/telemetry/internal/crashmonitor	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/telemetry/internal/mmap	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/telemetry/internal/telemetry	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/telemetry/internal/upload	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/term	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/text/cases	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/text/internal	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/text/internal/language	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/text/internal/language/compact	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/text/internal/tag	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/text/language	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/text/transform	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/text/unicode/norm	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/cover	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/internal/analysisflags	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/appends	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/asmdecl	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/assign	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/atomic	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/bools	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/buildtag	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/cgocall	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/composite	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/copylock	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/ctrlflow	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/defers	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/directive	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/errorsas	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/framepointer	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/hostport	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/httpresponse	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/ifaceassert	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/inline	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/inspect	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/internal/gofixdirective	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/loopclosure	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/lostcancel	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/modernize	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/nilfunc	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/printf	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/shift	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/sigchanyzer	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/slog	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/stdmethods	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/stdversion	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/stringintconv	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/structtag	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/testinggoroutine	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/tests	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/timeformat	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/unmarshal	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/unreachable	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/unsafeptr	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/unusedresult	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/passes/waitgroup	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/suite/fix	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/suite/vet	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/analysis/unitchecker	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/ast/astutil	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/ast/edge	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/ast/inspector	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/cfg	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/types/objectpath	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/go/types/typeutil	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/analysis/analyzerutil	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/analysis/driverutil	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/analysis/typeindex	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/astutil	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/astutil/free	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/bisect	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/diff	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/diff/lcs	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/facts	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/fmtstr	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/goplsexport	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/moreiters	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/packagepath	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/refactor	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/refactor/inline	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/stdlib	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/typeparams	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/typesinternal	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/typesinternal/typeindex	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/internal/versions	NO_TEST_FILES	[no test files]
+cmd/vendor/golang.org/x/tools/refactor/satisfy	NO_TEST_FILES	[no test files]
+cmd/vendor/rsc.io/markdown	NO_TEST_FILES	[no test files]
+cmd/vet	PASS	44.893s
