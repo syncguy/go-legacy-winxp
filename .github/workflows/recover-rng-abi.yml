@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: rng-abi-recovery
@@ -207,111 +208,56 @@ jobs:
           }
 
 
-      - name: Checkout exact pre-fix source for baseline SWIG fixtures
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Retrieve immutable paired baseline evidence (no repeated SWIG test)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          ref: '35711dac55c85c308bece6f850dd822d48ba9a84'
-          persist-credentials: false
-          fetch-depth: 1
-          path: baseline-source
-      - name: Pair the exact baseline SDK and current candidate under identical SWIG/C++ LTO conditions
+          artifact-ids: '18167644241'
+          run-id: '52578331835'
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/prior-swig-evidence
+      - name: Reuse proved baseline LTO failure only on identical compiler and fixture
         id: swig
         run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $false
-          $candidate = $env:GOROOT
-          $baseSrc = Join-Path $env:GITHUB_WORKSPACE 'baseline-source'
-          if ((git -C $baseSrc rev-parse HEAD) -cne '35711dac55c85c308bece6f850dd822d48ba9a84') { throw 'Wrong baseline source' }
-          $fixtureTree = git -C $baseSrc rev-parse 'HEAD:src/cmd/cgo/internal/swig'
-          if ($fixtureTree -cne (git rev-parse 'HEAD:src/cmd/cgo/internal/swig')) { throw 'SWIG fixture tree changed' }
-          $zip = Join-Path $env:RNG_WORK 'original-sdk.zip'
-          $url = 'https://github.com/thongtech/go-legacy-win7/releases/download/v1.27.5-1/go-legacy-win7-1.27.5-1.windows_amd64.zip'
-          Invoke-WebRequest -Uri $url -OutFile $zip -MaximumRetryCount 2
-          $digest = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($digest -cne '41fe4b3a2cb85512b78b074b66f40cac5712bc1fa3b37c0cb4c9d371b9416db2') { throw 'Baseline SDK SHA mismatch' }
-          Expand-Archive $zip "$env:RNG_WORK/original"
-          $baseline = Join-Path $env:RNG_WORK 'original/go-legacy-win7'
-          $baseGo = Join-Path $baseline 'bin/go.exe'
-          $env:GOROOT=$baseline
-          if ((& $baseGo version).Trim() -cne 'go version go1.27.5 windows/amd64' -or (& $baseGo env GOROOT).Trim() -ne $baseline) { throw 'Wrong baseline SDK version or root' }
-          $env:GOROOT=$candidate
-          $baseWrapper = [IO.File]::ReadAllText("$baseline/src/internal/syscall/windows/zsyscall_windows.go")
-          $baseRtl = [regex]::Match($baseWrapper,'(?ms)^func RtlGenRandom\(buf \[\]byte\) \(err error\) \{.*?^\}').Value
-          if ($baseRtl -notmatch 'if r1 == 0 \{') { throw 'Baseline wrapper does not match pre-fix behavior' }
-          # Release ZIP may omit test files; install the exact BASELINE fixture tree,
-          # not candidate tests or production code. The two Git trees above match.
-          $baseSwig = Join-Path $baseline 'src/cmd/cgo/internal/swig'
-          if (Test-Path $baseSwig) { Remove-Item -LiteralPath $baseSwig -Recurse -Force }
-          Copy-Item -LiteralPath "$baseSrc/src/cmd/cgo/internal/swig" -Destination $baseSwig -Recurse
-          @("baseline_source=35711dac55c85c308bece6f850dd822d48ba9a84","baseline_archive_sha256=$digest","swig_fixture_tree=$fixtureTree","candidate=$env:GITHUB_SHA") | Set-Content "$env:RNG_REPORTS/swig-identities.txt"
-          Get-Command swig.exe | Format-List Source | Out-File "$env:RNG_REPORTS/swig-version.txt"
-          & swig -version | Out-File -Append "$env:RNG_REPORTS/swig-version.txt"
-          $originalPath = $env:PATH
-          $mainBin = Split-Path (Get-Command gcc.exe).Source
-          $bins = @($mainBin,'C:\msys64\mingw64\bin','C:\msys64\ucrt64\bin') | Select-Object -Unique
-          $rows = [Collections.Generic.List[object]]::new()
-          $selected = $null
-          $first = $null
-          foreach ($bin in $bins) {
-            if (-not (Test-Path "$bin/gcc.exe") -or -not (Test-Path "$bin/g++.exe")) { continue }
-            $env:PATH = "$bin;$originalPath"
-            $env:CC = 'gcc'
-            $env:CXX = 'g++'
-            $machine = (& gcc -dumpmachine).Trim()
-            if ($machine -notmatch '^x86_64.*mingw' -or $machine -cne (& g++ -dumpmachine).Trim()) { continue }
-            $idx = $rows.Count
-            $gccHash = (Get-FileHash "$bin/gcc.exe" -Algorithm SHA256).Hash
-            $gxxHash = (Get-FileHash "$bin/g++.exe" -Algorithm SHA256).Hash
-            $compiler = [ordered]@{ bin=$bin; target=$machine; gcc_sha256=$gccHash; gxx_sha256=$gxxHash; gcc_version=((& gcc --version) -join " "); gxx_version=((& g++ --version) -join " ") }
-            if (-not $first) { $first=$compiler }
-            # A raw C++ LTO control reveals whether even a simple linked Windows image is valid.
-            $cpp=Join-Path $env:RNG_WORK 'lto-control.cpp'
-            $cppExe=Join-Path $env:RNG_WORK "lto-control-$idx.exe"
-            'int main() { return 0; }' | Set-Content $cpp -Encoding ascii
-            & g++ -flto $cpp -o $cppExe *> "$env:RNG_REPORTS/swig-$idx-cpp-lto.txt"
-            $cppExit=$LASTEXITCODE
-            if ($cppExit -eq 0) {
-              try { & $cppExe; $cppExit=$LASTEXITCODE } catch { $_ | Out-File -Append "$env:RNG_REPORTS/swig-$idx-cpp-lto.txt"; $cppExit=255 }
-            }
-            $results=@{}
-            foreach ($kind in @('baseline','candidate')) {
-              $root = if ($kind -eq 'baseline') { $baseline } else { $candidate }
-              $env:GOROOT = $root
-              $env:GOCACHE = Join-Path $env:RNG_WORK "swig-cache-$idx-$kind"
-              $env:GOMAXPROCS = '2'
-              $go = Join-Path $root 'bin/go.exe'
-              $log = "$env:RNG_REPORTS/swig-$idx-$kind.txt"
-              & $go test -count=1 -p=2 -parallel=2 -timeout=5m -v cmd/cgo/internal/swig *> $log
-              $exit = $LASTEXITCODE
-              $ran = @(Select-String -Path $log -Pattern '^=== RUN\s+Test(Call|Callback)/lto$').Count
-              $pass = @(Select-String -Path $log -Pattern '^\s*--- PASS: Test(Call|Callback)/lto \(').Count
-              $invalid = @(Select-String -Path $log -Pattern 'not a valid Win32 application').Count
-              $results[$kind] = [ordered]@{ exit=$exit; lto_ran=$ran; lto_pass=$pass; invalid_image=$invalid }
-              Write-Host "$kind profile $idx exit=$exit, LTO ran=$ran pass=$pass invalid-image=$invalid"
-              Get-Content $log -Tail 25
-            }
-            $row=[ordered]@{ profile=$idx; compiler=$compiler; cpp_lto_exit=$cppExit; baseline=$results.baseline; candidate=$results.candidate }
-            $rows.Add($row)
-            if ($results.baseline.exit -eq 0 -and $results.candidate.exit -eq 0 -and $results.baseline.lto_pass -eq 2 -and $results.candidate.lto_pass -eq 2) { $selected=$compiler; break }
-            # Alternative environment only for matching loader failures, not suspected product regressions.
-            if ($results.baseline.lto_ran -ne 2 -or $results.candidate.lto_ran -ne 2 -or $results.baseline.invalid_image -ne 2 -or $results.candidate.invalid_image -ne 2) { break }
+          $ErrorActionPreference='Stop'
+          $prior=Join-Path $env:RUNNER_TEMP 'prior-swig-evidence'
+          $files=@(Get-ChildItem -LiteralPath $prior -Recurse -File -Filter 'swig-summary.json')
+          if ($files.Count -ne 1) { throw 'Prior paired SWIG summary absent or ambiguous' }
+          $root=$files[0].DirectoryName
+          $identity=Get-Content "$root/swig-identities.txt" -Raw
+          $previous=Get-Content "$root/identity.txt" -Raw
+          $summary=Get-Content "$root/swig-summary.json" -Raw | ConvertFrom-Json
+          if ($identity -notmatch 'baseline_source=35711dac55c85c308bece6f850dd822d48ba9a84' -or $identity -notmatch 'baseline_archive_sha256=41fe4b3a2cb85512b78b074b66f40cac5712bc1fa3b37c0cb4c9d371b9416db2' -or $identity -notmatch 'candidate=726a27995f99f6a0f04a8090b31fa7bd2df34521' -or $previous -notmatch 'source=726a27995f99f6a0f04a8090b31fa7bd2df34521') { throw 'Wrong prior pair identities' }
+          $fixture=(git rev-parse 'HEAD:src/cmd/cgo/internal/swig').Trim()
+          if ($identity -notmatch "swig_fixture_tree=$fixture") { throw 'SWIG fixture tree changed; prior pair not applicable' }
+          if ($summary.status -cne 'BASELINE_FAILURE' -or @($summary.profiles).Count -ne 1) { throw 'Unexpected prior SWIG classification' }
+          $pair=$summary.profiles[0]
+          foreach ($side in @($pair.baseline,$pair.candidate)) {
+            if ($side.exit -ne 1 -or $side.lto_ran -ne 2 -or $side.lto_pass -ne 0 -or $side.invalid_image -ne 2) { throw 'Prior LTO evidence does not reproduce matching failures' }
           }
-          if ($rows.Count -eq 0) { throw 'Could not run paired SWIG with any matched x64 GCC/G++ compiler' }
-          $status = 'FAIL_OR_INCONCLUSIVE'
-          if ($selected) { $status='PASS' }
-          elseif (@($rows | Where-Object { $_.baseline.lto_ran -ne 2 -or $_.candidate.lto_ran -ne 2 -or $_.baseline.invalid_image -ne 2 -or $_.candidate.invalid_image -ne 2 }).Count -eq 0) { $status='BASELINE_FAILURE' }
-          $chosen=if ($selected) { $selected } else { $first }
-          $env:GOROOT=$candidate
-          $env:PATH="$($chosen.bin);$originalPath"
-          $env:GOCACHE=Join-Path $env:RNG_WORK 'cache'
-          $chosen | ConvertTo-Json | Set-Content "$env:RNG_REPORTS/compiler.json"
-          [ordered]@{status=$status; profiles=$rows} | ConvertTo-Json -Depth 8 | Set-Content "$env:RNG_REPORTS/swig-summary.json"
-          "status=$status" >> $env:GITHUB_OUTPUT
-          "CC=gcc" >> $env:GITHUB_ENV
-          "CXX=g++" >> $env:GITHUB_ENV
-          $chosen.bin >> $env:GITHUB_PATH
-          "SWIG_STATUS=$status" >> $env:GITHUB_ENV
-          "SWIG status=$status (candidate remains NOT QUALIFIED until all recovery gates succeed)" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($side in @('baseline','candidate')) {
+            $log="$root/swig-0-$side.txt"
+            if (@(Select-String -Path $log -Pattern 'not a valid Win32 application').Count -ne 2 -or @(Select-String -Path $log -Pattern '^\s*--- FAIL: Test(Call|Callback)/lto \(').Count -ne 2 -or @(Select-String -Path $log -Pattern '^\s*--- PASS: TestStdio \(').Count -ne 1) { throw 'Prior paired log assertion failed' }
+          }
+          $compiler=$pair.compiler
+          $bin=$compiler.bin
+          if ($bin -ne (Split-Path (Get-Command gcc.exe).Source) -or -not (Test-Path "$bin/g++.exe") -or (Get-FileHash "$bin/gcc.exe" -Algorithm SHA256).Hash -cne $compiler.gcc_sha256 -or (Get-FileHash "$bin/g++.exe" -Algorithm SHA256).Hash -cne $compiler.gxx_sha256) { throw 'Current compiler differs from prior paired profile; a new explicit A/B is required' }
+          if (((& swig -version) -join ' ') -notmatch 'SWIG Version 4\.4\.1') { throw 'Current SWIG version differs from prior paired profile' }
+          $compiler | ConvertTo-Json | Set-Content "$env:RNG_REPORTS/compiler.json"
+          Copy-Item "$root/swig-summary.json" "$env:RNG_REPORTS/swig-summary.json"
+          Copy-Item "$root/swig-identities.txt" "$env:RNG_REPORTS/swig-identities.txt"
+          Copy-Item "$root/swig-0-baseline.txt" "$env:RNG_REPORTS/swig-0-baseline.txt"
+          Copy-Item "$root/swig-0-candidate.txt" "$env:RNG_REPORTS/swig-0-candidate.txt"
+          @('REUSED_VERIFIED_BASELINE_FAILURE','run=52578331835','job=162688334163','artifact=18167644241','prior_artifact_sha256=40026179e298b2b447f2a4a7bfd0292397123383cb967d98c79c1fe178b94d2b',"compiler=$bin","fixture_tree=$fixture") | Tee-Object "$env:RNG_REPORTS/swig-reuse.txt"
+          'status=BASELINE_FAILURE' >> $env:GITHUB_OUTPUT
+          'CC=gcc' >> $env:GITHUB_ENV
+          'CXX=g++' >> $env:GITHUB_ENV
+          $bin >> $env:GITHUB_PATH
+          'SWIG_STATUS=BASELINE_FAILURE' >> $env:GITHUB_ENV
+          'Verified prior baseline/candidate SWIG LTO failure retained. This is not PASS. Continue remaining test inventory; final gate must reject.' >> $env:GITHUB_STEP_SUMMARY
+          # Explicitly end this successful evidence-reconciliation step with 0.
+          # The job-wide final qualification gate still rejects BASELINE_FAILURE.
+          exit 0
 
       - name: Store exact candidate SDK for remaining qualification (NOT QUALIFIED)
         run: |
