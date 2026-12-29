@@ -1,0 +1,54 @@
+name: Diagnose matching baseline SWIG LTO PE loader failure
+on:
+  push:
+    branches: ['fix/rng-abi']
+    paths: ['.github/workflows/diagnose-rng-abi-swig-pe.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rng-abi-swig-pe-diagnostic
+  cancel-in-progress: true
+jobs:
+  pe-diagnostic:
+    if: github.repository == 'syncguy/go-legacy-winxp' && github.ref == 'refs/heads/fix/rng-abi'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GOENV: 'off'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '1'
+      GOMAXPROCS: '2'
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '35711dac55c85c308bece6f850dd822d48ba9a84'
+          path: baseline-source
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: '18171692250'
+          run-id: '52586120779'
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/swig-pe/input
+      - name: Preserve PE and loader evidence for baseline/candidate and native C++ controls
+        run: '& candidate/.github/scripts/rng-abi-archive/swig_pe_diagnostic.ps1'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: '!cancelled()'
+        with:
+          name: swig-lto-pe-diagnostic-NOT-QUALIFIED
+          path: ${{ runner.temp }}/swig-pe/reports/
+          if-no-files-found: warn
