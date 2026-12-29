@@ -1,0 +1,600 @@
+name: Recover Go Legacy RNG ABI qualification (Windows x64)
+on:
+  push:
+    branches: ['fix/rng-abi']
+    paths:
+      - '.github/workflows/recover-rng-abi.yml'
+      - '.github/scripts/rng-abi-recovery/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rng-abi-recovery
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    outputs:
+      swig_status: ${{ steps.swig.outputs.status }}
+    if: github.repository == 'syncguy/go-legacy-winxp' && github.ref == 'refs/heads/fix/rng-abi'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: candidate
+    env:
+      GOENV: 'off'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '1'
+      GO_TEST_SHORT: '0'
+    steps:
+      - name: Preserve source line endings on disposable runner
+        working-directory: .
+        run: |
+          git config --global core.autocrlf false
+          if ($LASTEXITCODE -ne 0) { throw 'git config failed' }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          path: candidate
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Verify exact checkout and bootstrap, prepare evidence
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $head -cne $env:GITHUB_SHA) { throw 'Incorrect source revision' }
+          $tree = git rev-parse 'HEAD^{tree}'
+          if ((git rev-parse 'HEAD:src') -cne '13d8d9905acc485962964bbc2d66b11a50f8d017' -or (git rev-parse 'HEAD:patches') -cne 'a3233171dc15f577f6ec8780dd9b73f478daf262' -or (git rev-parse 'HEAD:VERSION') -cne '56a18369a14d9876ece2993f179f5218d3156e1b') { throw 'SDK source differs from first qualification; cumulative evidence invalid' }
+          if ($LASTEXITCODE -ne 0 -or (git status --porcelain --untracked-files=all)) { throw 'Checkout not clean' }
+          $work = Join-Path $env:RUNNER_TEMP 'legacy-rng-abi'
+          $reports = (New-Item -ItemType Directory -Path "$work/reports" -Force).FullName
+          $root = (Resolve-Path .).Path
+          $bootstrap = (& go env GOROOT).Trim()
+          $bootVersion = (& go version).Trim()
+          if ($LASTEXITCODE -ne 0 -or $bootstrap -eq $root -or -not (Test-Path "$bootstrap/bin/go.exe") -or $bootVersion -cne 'go version go1.27.5 windows/amd64') { throw "Invalid bootstrap: $bootVersion" }
+          $gcc = Get-Command gcc.exe -ErrorAction SilentlyContinue
+          if (-not $gcc) {
+            foreach ($candidate in @('C:\mingw64\bin\gcc.exe','C:\msys64\mingw64\bin\gcc.exe','C:\msys64\ucrt64\bin\gcc.exe')) {
+              if (Test-Path $candidate) { $gcc = Get-Item $candidate; break }
+            }
+            if (-not $gcc) { throw 'No x64 C compiler; native CGO qualification not possible' }
+            $env:PATH = (Split-Path $gcc.FullName) + ';' + $env:PATH
+            (Split-Path $gcc.FullName) >> $env:GITHUB_PATH
+          }
+          $machine = (& gcc -dumpmachine).Trim()
+          if ($LASTEXITCODE -ne 0 -or $machine -notmatch '^x86_64.*mingw') { throw "Unexpected C compiler target: $machine" }
+          & gcc --version
+          "RNG_WORK=$work" >> $env:GITHUB_ENV
+          "RNG_REPORTS=$reports" >> $env:GITHUB_ENV
+          "GOROOT_BOOTSTRAP=$bootstrap" >> $env:GITHUB_ENV
+          "GOROOT=$root" >> $env:GITHUB_ENV
+          "CC=gcc" >> $env:GITHUB_ENV
+          @("source=$head","tree=$tree","bootstrap=$bootVersion","bootstrap_go_sha256=$((Get-FileHash "$bootstrap/bin/go.exe" -Algorithm SHA256).Hash)","gcc=$machine","os=$([System.Environment]::OSVersion.Version)","run=$env:GITHUB_RUN_ID","attempt=$env:GITHUB_RUN_ATTEMPT") | Set-Content "$reports/identity.txt"
+          Get-FileHash patches/0003-runtime-crypto-internal-sysrand-fall-back-to-rtlgenrandom-when-processprng-is-absent.patch -Algorithm SHA256 | Format-List | Out-File "$reports/patch.txt"
+
+      - name: Build native candidate SDK
+        working-directory: candidate/src
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & cmd.exe /d /c 'call make.bat --no-banner' 2>&1 | Tee-Object "$env:RNG_REPORTS/bootstrap-build.txt"
+          if ($LASTEXITCODE -ne 0) { throw 'Native compiler build failed' }
+          $go = Join-Path $env:GOROOT 'bin/go.exe'
+          $env:GOCACHE = Join-Path $env:RNG_WORK 'cache'
+          $info = (& $go env -json GOVERSION GOROOT GOARCH GOOS CGO_ENABLED GOTOOLCHAIN) | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $info.GOVERSION -cne 'go1.27.5' -or $info.GOROOT -ne $env:GOROOT -or $info.GOOS -cne 'windows' -or $info.GOARCH -cne 'amd64' -or $info.CGO_ENABLED -cne '1' -or $info.GOTOOLCHAIN -cne 'local') { throw 'Unexpected candidate SDK settings' }
+          $info | ConvertTo-Json | Set-Content "$env:RNG_REPORTS/go-env.json"
+          "GOCACHE=$env:GOCACHE" >> $env:GITHUB_ENV
+          & $go version
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate SDK does not run' }
+
+      - name: Regenerate complete wrapper and check generator controls
+        working-directory: candidate/src
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $go = Join-Path $env:GOROOT 'bin/go.exe'
+          $p = 'internal/syscall/windows/zsyscall_windows.go'
+          $before = (Get-FileHash $p -Algorithm SHA256).Hash
+          & $go generate ./internal/syscall/windows 2>&1 | Tee-Object "$env:RNG_REPORTS/regeneration.txt"
+          if ($LASTEXITCODE -ne 0) { throw 'Actual go generate failed' }
+          $after = (Get-FileHash $p -Algorithm SHA256).Hash
+          git diff -- $p | Set-Content "$env:RNG_REPORTS/regeneration.diff"
+          & git diff --exit-code -- $p
+          if ($LASTEXITCODE -ne 0 -or $before -cne $after) { throw 'Unexpected regenerated difference' }
+          $source = [IO.File]::ReadAllText((Resolve-Path $p))
+          $rtl = [regex]::Match($source,'(?ms)^func RtlGenRandom\(buf \[\]byte\) \(err error\) \{.*?^\}').Value
+          $process = [regex]::Match($source,'(?ms)^func ProcessPrng\(buf \[\]byte\) \(err error\) \{.*?^\}').Value
+          if ($rtl -notmatch 'if r1&0xff == 0 \{' -or $process -notmatch 'if r1 == 0 \{') { throw 'Unexpected targeted or control condition' }
+          $rtl | Set-Content "$env:RNG_REPORTS/rtlgenrandom-generated.txt"
+          $process | Set-Content "$env:RNG_REPORTS/processprng-control.txt"
+          $fixture = Join-Path $env:GOROOT '.github/scripts/rng-abi/generator-fixture.go'
+          $output = Join-Path $env:RNG_WORK 'fixture-generated.go'
+          & $go run ./syscall/mksyscall_windows.go -output $output $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Generator fixture failed' }
+          $f = [IO.File]::ReadAllText($output)
+          $boolean = [regex]::Match($f,'(?ms)^func FixtureBoolean\(.*?^\}').Value
+          $normal = [regex]::Match($f,'(?ms)^func FixtureDefault\(.*?^\}').Value
+          if ($boolean -notmatch 'if r1&0xff == 0 \{' -or $normal -notmatch 'if r1 == 0 \{') { throw 'Generator explicit/default control failed' }
+          @("regenerated_sha256=$after","regeneration=PASS (unchanged full file)","explicit_BOOLEAN=PASS","default_error=PASS") | Tee-Object "$env:RNG_REPORTS/generator-result.txt"
+          Copy-Item $output "$env:RNG_REPORTS/fixture-generated.go.txt"
+
+      - name: Compile deterministic synthetic ABI DLL and locate PE inspector
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'Visual C++ x64 toolset unavailable' }
+          $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvars64.bat'
+          if (-not (Test-Path -LiteralPath $vcvars)) { throw 'vcvars64.bat missing' }
+          Copy-Item .github/scripts/rng-abi/rng-shim.c "$env:RNG_WORK/rng-shim.c"
+          @('@echo off', ('call "' + $vcvars + '"'), 'if errorlevel 1 exit /b 1', 'cl.exe /nologo /W4 /WX /O2 /LD rng-shim.c /link /OUT:rng-shim.dll', 'if errorlevel 1 exit /b 1') | Set-Content "$env:RNG_WORK/compile.cmd" -Encoding ascii
+          Push-Location $env:RNG_WORK
+          try {
+            & cmd.exe /d /c compile.cmd
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath 'rng-shim.dll')) { throw 'Synthetic DLL compilation failed' }
+          } finally { Pop-Location }
+          "RNG_VCVARS=$vcvars" >> $env:GITHUB_ENV
+          "LEGACY_RNG_SHIM=$env:RNG_WORK/rng-shim.dll" >> $env:GITHUB_ENV
+          "shim_sha256=$((Get-FileHash "$env:RNG_WORK/rng-shim.dll" -Algorithm SHA256).Hash)" >> "$env:RNG_REPORTS/identity.txt"
+
+      - name: Six ABI cases against regenerated candidate, exact errno and buffer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $go = Join-Path $env:GOROOT 'bin/go.exe'
+          $pkg = Join-Path $env:GOROOT 'src/internal/syscall/windows'
+          $test = Join-Path $pkg 'legacy_rng_abi_diagnostic_test.go'
+          $export = Join-Path $pkg 'legacy_rng_abi_export_test.go'
+          if ((Test-Path $test) -or (Test-Path $export)) { throw 'Test files unexpectedly exist' }
+          Copy-Item .github/scripts/rng-abi/rng-abi-test.go $test
+          Copy-Item .github/scripts/rng-abi/rng-abi-export.go $export
+          try {
+            & $go test -count=1 -run '^TestLegacyRNGABI$' -v internal/syscall/windows 2>&1 | Tee-Object "$env:RNG_REPORTS/abi.txt"
+            if ($LASTEXITCODE -ne 0) { throw 'ABI regression failed' }
+            if (@(Select-String -Path "$env:RNG_REPORTS/abi.txt" -Pattern 'ABI_PASS name=').Count -ne 6) { throw 'Expected six actual ABI successes' }
+          } finally {
+            Remove-Item -LiteralPath $test,$export
+          }
+          if (git status --porcelain --untracked-files=all) { throw 'Unexpected source mutation after synthetic ABI test' }
+
+      - name: Focused native Go tests (syscall, sysrand, crypto/rand)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $go = Join-Path $env:GOROOT 'bin/go.exe'
+          & $go test -count=1 -v internal/syscall/windows crypto/internal/sysrand crypto/rand 2>&1 | Tee-Object "$env:RNG_REPORTS/focused.txt"
+          if ($LASTEXITCODE -ne 0) { throw 'Focused native tests failed' }
+          foreach ($name in @('TestBatchedStopsOnError','TestReadError')) {
+            if (-not (Select-String -Path "$env:RNG_REPORTS/focused.txt" -Pattern "^\s*--- PASS: $name \(")) { throw "Required fail-closed control not passed: $name" }
+          }
+
+      - name: Verify binaries and PE target, capture static imports
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $go = Join-Path $env:GOROOT 'bin/go.exe'
+          $probeSrc = Join-Path $env:RNG_WORK 'probe.go'
+          $probe = Join-Path $env:RNG_WORK 'probe.exe'
+          @('package main','import "crypto/rand"','func main() { var b [32]byte; if _, err := rand.Read(b[:]); err != nil { panic(err) } }') | Set-Content $probeSrc -Encoding ascii
+          & $go build -o $probe $probeSrc
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate RNG smoke probe did not compile' }
+          & $probe
+          if ($LASTEXITCODE -ne 0) { throw 'Hosted Windows probe failed to run' }
+          $inspect = Join-Path $env:RNG_WORK 'inspect.cmd'
+          @('@echo off', ('call "' + $env:RNG_VCVARS + '"'), 'if errorlevel 1 exit /b 1','dumpbin.exe /headers /imports "%~1"', 'if errorlevel 1 exit /b 1') | Set-Content $inspect -Encoding ascii
+          foreach ($exe in @($go,(Join-Path $env:GOROOT 'bin/gofmt.exe'),$probe)) {
+            $name = Split-Path $exe -Leaf
+            $raw = [IO.File]::ReadAllBytes($exe)
+            $pe = [BitConverter]::ToInt32($raw,0x3c)
+            if ([BitConverter]::ToUInt32($raw,$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($raw,$pe+4) -ne 0x8664 -or [BitConverter]::ToUInt16($raw,$pe+24) -ne 0x20b) { throw "Not x64 PE: $name" }
+            $osMajor = [BitConverter]::ToUInt16($raw,$pe+24+40)
+            $osMinor = [BitConverter]::ToUInt16($raw,$pe+24+42)
+            $subMajor = [BitConverter]::ToUInt16($raw,$pe+24+48)
+            $subMinor = [BitConverter]::ToUInt16($raw,$pe+24+50)
+            if ("$osMajor.$osMinor" -ne '6.1' -or "$subMajor.$subMinor" -ne '6.1') { throw "Unexpected PE minimum OS/subsystem for $name : $osMajor.$osMinor / $subMajor.$subMinor" }
+            & cmd.exe /d /c $inspect $exe 2>&1 | Tee-Object "$env:RNG_REPORTS/$name-pe-imports.txt"
+            if ($LASTEXITCODE -ne 0) { throw "dumpbin failed for $name" }
+            if (Select-String -Path "$env:RNG_REPORTS/$name-pe-imports.txt" -Pattern '^\s*bcryptprimitives\.dll\s*$|^\s*[0-9A-F]+\s+ProcessPrng\s*$') { throw "Unexpected static dependency on post-Win7 ProcessPrng in $name" }
+            & $go version -m $exe | Tee-Object "$env:RNG_REPORTS/$name-buildinfo.txt"
+            if ($LASTEXITCODE -ne 0) { throw "go version -m failed for $name" }
+            "$name PE=$osMajor.$osMinor/$subMajor.$subMinor SHA256=$((Get-FileHash $exe -Algorithm SHA256).Hash)" | Tee-Object -Append "$env:RNG_REPORTS/pe-result.txt"
+          }
+
+
+      - name: Checkout exact pre-fix source for baseline SWIG fixtures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '35711dac55c85c308bece6f850dd822d48ba9a84'
+          persist-credentials: false
+          fetch-depth: 1
+          path: baseline-source
+      - name: Pair the exact baseline SDK and current candidate under identical SWIG/C++ LTO conditions
+        id: swig
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $candidate = $env:GOROOT
+          $baseSrc = Join-Path $env:GITHUB_WORKSPACE 'baseline-source'
+          if ((git -C $baseSrc rev-parse HEAD) -cne '35711dac55c85c308bece6f850dd822d48ba9a84') { throw 'Wrong baseline source' }
+          $fixtureTree = git -C $baseSrc rev-parse 'HEAD:src/cmd/cgo/internal/swig'
+          if ($fixtureTree -cne (git rev-parse 'HEAD:src/cmd/cgo/internal/swig')) { throw 'SWIG fixture tree changed' }
+          $zip = Join-Path $env:RNG_WORK 'original-sdk.zip'
+          $url = 'https://github.com/thongtech/go-legacy-win7/releases/download/v1.27.5-1/go-legacy-win7-1.27.5-1.windows_amd64.zip'
+          Invoke-WebRequest -Uri $url -OutFile $zip -MaximumRetryCount 2
+          $digest = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($digest -cne '41fe4b3a2cb85512b78b074b66f40cac5712bc1fa3b37c0cb4c9d371b9416db2') { throw 'Baseline SDK SHA mismatch' }
+          Expand-Archive $zip "$env:RNG_WORK/original"
+          $baseline = Join-Path $env:RNG_WORK 'original/go-legacy-win7'
+          $baseGo = Join-Path $baseline 'bin/go.exe'
+          $env:GOROOT=$baseline
+          if ((& $baseGo version).Trim() -cne 'go version go1.27.5 windows/amd64' -or (& $baseGo env GOROOT).Trim() -ne $baseline) { throw 'Wrong baseline SDK version or root' }
+          $env:GOROOT=$candidate
+          $baseWrapper = [IO.File]::ReadAllText("$baseline/src/internal/syscall/windows/zsyscall_windows.go")
+          $baseRtl = [regex]::Match($baseWrapper,'(?ms)^func RtlGenRandom\(buf \[\]byte\) \(err error\) \{.*?^\}').Value
+          if ($baseRtl -notmatch 'if r1 == 0 \{') { throw 'Baseline wrapper does not match pre-fix behavior' }
+          # Release ZIP may omit test files; install the exact BASELINE fixture tree,
+          # not candidate tests or production code. The two Git trees above match.
+          $baseSwig = Join-Path $baseline 'src/cmd/cgo/internal/swig'
+          if (Test-Path $baseSwig) { Remove-Item -LiteralPath $baseSwig -Recurse -Force }
+          Copy-Item -LiteralPath "$baseSrc/src/cmd/cgo/internal/swig" -Destination $baseSwig -Recurse
+          @("baseline_source=35711dac55c85c308bece6f850dd822d48ba9a84","baseline_archive_sha256=$digest","swig_fixture_tree=$fixtureTree","candidate=$env:GITHUB_SHA") | Set-Content "$env:RNG_REPORTS/swig-identities.txt"
+          Get-Command swig.exe | Format-List Source | Out-File "$env:RNG_REPORTS/swig-version.txt"
+          & swig -version | Out-File -Append "$env:RNG_REPORTS/swig-version.txt"
+          $originalPath = $env:PATH
+          $mainBin = Split-Path (Get-Command gcc.exe).Source
+          $bins = @($mainBin,'C:\msys64\mingw64\bin','C:\msys64\ucrt64\bin') | Select-Object -Unique
+          $rows = [Collections.Generic.List[object]]::new()
+          $selected = $null
+          $first = $null
+          foreach ($bin in $bins) {
+            if (-not (Test-Path "$bin/gcc.exe") -or -not (Test-Path "$bin/g++.exe")) { continue }
+            $env:PATH = "$bin;$originalPath"
+            $env:CC = 'gcc'
+            $env:CXX = 'g++'
+            $machine = (& gcc -dumpmachine).Trim()
+            if ($machine -notmatch '^x86_64.*mingw' -or $machine -cne (& g++ -dumpmachine).Trim()) { continue }
+            $idx = $rows.Count
+            $gccHash = (Get-FileHash "$bin/gcc.exe" -Algorithm SHA256).Hash
+            $gxxHash = (Get-FileHash "$bin/g++.exe" -Algorithm SHA256).Hash
+            $compiler = [ordered]@{ bin=$bin; target=$machine; gcc_sha256=$gccHash; gxx_sha256=$gxxHash; gcc_version=((& gcc --version) -join " "); gxx_version=((& g++ --version) -join " ") }
+            if (-not $first) { $first=$compiler }
+            # A raw C++ LTO control reveals whether even a simple linked Windows image is valid.
+            $cpp=Join-Path $env:RNG_WORK 'lto-control.cpp'
+            $cppExe=Join-Path $env:RNG_WORK "lto-control-$idx.exe"
+            'int main() { return 0; }' | Set-Content $cpp -Encoding ascii
+            & g++ -flto $cpp -o $cppExe *> "$env:RNG_REPORTS/swig-$idx-cpp-lto.txt"
+            $cppExit=$LASTEXITCODE
+            if ($cppExit -eq 0) {
+              try { & $cppExe; $cppExit=$LASTEXITCODE } catch { $_ | Out-File -Append "$env:RNG_REPORTS/swig-$idx-cpp-lto.txt"; $cppExit=255 }
+            }
+            $results=@{}
+            foreach ($kind in @('baseline','candidate')) {
+              $root = if ($kind -eq 'baseline') { $baseline } else { $candidate }
+              $env:GOROOT = $root
+              $env:GOCACHE = Join-Path $env:RNG_WORK "swig-cache-$idx-$kind"
+              $env:GOMAXPROCS = '2'
+              $go = Join-Path $root 'bin/go.exe'
+              $log = "$env:RNG_REPORTS/swig-$idx-$kind.txt"
+              & $go test -count=1 -p=2 -parallel=2 -timeout=5m -v cmd/cgo/internal/swig *> $log
+              $exit = $LASTEXITCODE
+              $ran = @(Select-String -Path $log -Pattern '^=== RUN\s+Test(Call|Callback)/lto$').Count
+              $pass = @(Select-String -Path $log -Pattern '^\s*--- PASS: Test(Call|Callback)/lto \(').Count
+              $invalid = @(Select-String -Path $log -Pattern 'not a valid Win32 application').Count
+              $results[$kind] = [ordered]@{ exit=$exit; lto_ran=$ran; lto_pass=$pass; invalid_image=$invalid }
+              Write-Host "$kind profile $idx exit=$exit, LTO ran=$ran pass=$pass invalid-image=$invalid"
+              Get-Content $log -Tail 25
+            }
+            $row=[ordered]@{ profile=$idx; compiler=$compiler; cpp_lto_exit=$cppExit; baseline=$results.baseline; candidate=$results.candidate }
+            $rows.Add($row)
+            if ($results.baseline.exit -eq 0 -and $results.candidate.exit -eq 0 -and $results.baseline.lto_pass -eq 2 -and $results.candidate.lto_pass -eq 2) { $selected=$compiler; break }
+            # Alternative environment only for matching loader failures, not suspected product regressions.
+            if ($results.baseline.lto_ran -ne 2 -or $results.candidate.lto_ran -ne 2 -or $results.baseline.invalid_image -ne 2 -or $results.candidate.invalid_image -ne 2) { break }
+          }
+          if ($rows.Count -eq 0) { throw 'Could not run paired SWIG with any matched x64 GCC/G++ compiler' }
+          $status = 'FAIL_OR_INCONCLUSIVE'
+          if ($selected) { $status='PASS' }
+          elseif (@($rows | Where-Object { $_.baseline.lto_ran -ne 2 -or $_.candidate.lto_ran -ne 2 -or $_.baseline.invalid_image -ne 2 -or $_.candidate.invalid_image -ne 2 }).Count -eq 0) { $status='BASELINE_FAILURE' }
+          $chosen=if ($selected) { $selected } else { $first }
+          $env:GOROOT=$candidate
+          $env:PATH="$($chosen.bin);$originalPath"
+          $env:GOCACHE=Join-Path $env:RNG_WORK 'cache'
+          $chosen | ConvertTo-Json | Set-Content "$env:RNG_REPORTS/compiler.json"
+          [ordered]@{status=$status; profiles=$rows} | ConvertTo-Json -Depth 8 | Set-Content "$env:RNG_REPORTS/swig-summary.json"
+          "status=$status" >> $env:GITHUB_OUTPUT
+          "CC=gcc" >> $env:GITHUB_ENV
+          "CXX=g++" >> $env:GITHUB_ENV
+          $chosen.bin >> $env:GITHUB_PATH
+          "SWIG_STATUS=$status" >> $env:GITHUB_ENV
+          "SWIG status=$status (candidate remains NOT QUALIFIED until all recovery gates succeed)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Store exact candidate SDK for remaining qualification (NOT QUALIFIED)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA -or (git status --porcelain --untracked-files=all)) { throw 'Source not clean at packaging' }
+          $stage = New-Item -ItemType Directory -Path "$env:RNG_WORK/stage/go-legacy-win7" -Force
+          foreach ($dir in @('api','bin','doc','lib','misc','pkg','src','test')) {
+            if (Test-Path $dir) { Copy-Item -LiteralPath $dir -Destination $stage.FullName -Recurse }
+          }
+          foreach ($file in @('LICENSE','PATENTS','VERSION','README.md','SECURITY.md','CONTRIBUTING.md')) {
+            if (Test-Path $file) { Copy-Item -LiteralPath $file -Destination $stage.FullName }
+          }
+          if ((Get-ChildItem -Path $stage.FullName -Recurse -Filter 'legacy_rng_abi_*_test.go')) { throw 'Temporary synthetic test hook leaked' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $sdkZip=Join-Path $env:RNG_WORK 'go-legacy-win7-rng-abi.windows_amd64.zip'
+          [IO.Compression.ZipFile]::CreateFromDirectory("$env:RNG_WORK/stage",$sdkZip,[IO.Compression.CompressionLevel]::Optimal,$false)
+          $digest=(Get-FileHash $sdkZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest *$(Split-Path $sdkZip -Leaf)" | Set-Content "$env:RNG_WORK/SHA256SUMS"
+          $archive=[IO.Compression.ZipFile]::OpenRead($sdkZip)
+          try {
+            $entries=@($archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
+            foreach ($entry in @('go-legacy-win7/bin/go.exe','go-legacy-win7/bin/gofmt.exe','go-legacy-win7/src/internal/syscall/windows/zsyscall_windows.go')) {
+              if ($entry -cnotin $entries) { throw "SDK ZIP missing $entry" }
+            }
+          } finally { $archive.Dispose() }
+          $identity=[ordered]@{ source=$env:GITHUB_SHA; src_tree=(git rev-parse 'HEAD:src'); patches_tree=(git rev-parse 'HEAD:patches'); version_blob=(git rev-parse 'HEAD:VERSION'); go_sha256=(Get-FileHash "$env:GOROOT/bin/go.exe" -Algorithm SHA256).Hash; wrapper_sha256=(Get-FileHash "$env:GOROOT/src/internal/syscall/windows/zsyscall_windows.go" -Algorithm SHA256).Hash; sdk_zip_sha256=$digest; previous_run='52566729210'; previous_source='4e86d20be52c0db0174ae94a61e851adfe2490e2'; status='NOT_QUALIFIED' }
+          $identity | ConvertTo-Json | Set-Content "$env:RNG_WORK/candidate-identity.json"
+          $identity | ConvertTo-Json | Tee-Object -Append "$env:RNG_REPORTS/candidate-identity.json"
+          Copy-Item "$env:RNG_REPORTS/compiler.json" "$env:RNG_WORK/compiler.json"
+          Copy-Item "$env:RNG_REPORTS/swig-summary.json" "$env:RNG_WORK/swig-summary.json"
+          Copy-Item .github/scripts/rng-abi-recovery/previous-package-results.tsv "$env:RNG_WORK/previous-package-results.tsv"
+      - name: Upload internal unqualified SDK with exact identity for downstream jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rng-abi-SDK-NOT-QUALIFIED
+          path: |
+            ${{ runner.temp }}/legacy-rng-abi/go-legacy-win7-rng-abi.windows_amd64.zip
+            ${{ runner.temp }}/legacy-rng-abi/SHA256SUMS
+            ${{ runner.temp }}/legacy-rng-abi/candidate-identity.json
+            ${{ runner.temp }}/legacy-rng-abi/compiler.json
+            ${{ runner.temp }}/legacy-rng-abi/swig-summary.json
+            ${{ runner.temp }}/legacy-rng-abi/previous-package-results.tsv
+          if-no-files-found: error
+      - name: Upload prepare evidence
+        if: '!cancelled()'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rng-abi-recovery-prepare-evidence
+          path: ${{ runner.temp }}/legacy-rng-abi/reports/
+          if-no-files-found: warn
+
+  heavy:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: cmd-go
+            pkg: cmd/go
+          - name: verylongtest
+            pkg: cmd/go/internal/verylongtest
+          - name: bootstrap
+            pkg: cmd/internal/bootstrap_test
+          - name: fuzz
+            pkg: cmd/internal/fuzztest
+    runs-on: windows-latest
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GOENV: 'off'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '1'
+      GO_TEST_SHORT: '0'
+      GO_TEST_TIMEOUT_SCALE: '4'
+      GOMAXPROCS: '2'
+    steps:
+      - name: Download exact internal candidate
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: rng-abi-SDK-NOT-QUALIFIED
+          path: ${{ runner.temp }}/candidate-input
+      - name: Verify ZIP and compiler identity, unpack isolated SDK
+        run: |
+          $ErrorActionPreference='Stop'
+          $inputDir=Join-Path $env:RUNNER_TEMP 'candidate-input'
+          $reports=(New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/recovery-results" -Force).FullName
+          "RECOVERY_REPORTS=$reports" >> $env:GITHUB_ENV
+          "RECOVERY_INPUT=$inputDir" >> $env:GITHUB_ENV
+          $id=Get-Content "$inputDir/candidate-identity.json" -Raw | ConvertFrom-Json
+          $zip=Join-Path $inputDir 'go-legacy-win7-rng-abi.windows_amd64.zip'
+          $hash=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($id.source -cne $env:GITHUB_SHA -or $id.src_tree -cne '13d8d9905acc485962964bbc2d66b11a50f8d017' -or $hash -cne $id.sdk_zip_sha256 -or $id.status -cne 'NOT_QUALIFIED') { throw 'Unexpected candidate identity' }
+          $line=(Get-Content "$inputDir/SHA256SUMS" -Raw).Trim()
+          if ($line -cne "$hash *go-legacy-win7-rng-abi.windows_amd64.zip") { throw 'Candidate checksum manifest mismatch' }
+          Expand-Archive $zip "$env:RUNNER_TEMP/recovery-sdk"
+          $root=Join-Path $env:RUNNER_TEMP 'recovery-sdk/go-legacy-win7'
+          $go=Join-Path $root 'bin/go.exe'
+          if ((Get-FileHash $go -Algorithm SHA256).Hash -cne $id.go_sha256 -or (Get-FileHash "$root/src/internal/syscall/windows/zsyscall_windows.go" -Algorithm SHA256).Hash -cne $id.wrapper_sha256) { throw 'Extracted SDK identity mismatch' }
+          $env:GOROOT=$root
+          if ((& $go version).Trim() -cne 'go version go1.27.5 windows/amd64') { throw 'Extracted SDK does not run' }
+          $compiler=Get-Content "$inputDir/compiler.json" -Raw | ConvertFrom-Json
+          if (-not (Test-Path "$($compiler.bin)/gcc.exe") -or -not (Test-Path "$($compiler.bin)/g++.exe") -or (Get-FileHash "$($compiler.bin)/gcc.exe" -Algorithm SHA256).Hash -cne $compiler.gcc_sha256 -or (Get-FileHash "$($compiler.bin)/g++.exe" -Algorithm SHA256).Hash -cne $compiler.gxx_sha256) { throw 'Downstream runner C/C++ compiler differs from paired profile' }
+          $compiler.bin >> $env:GITHUB_PATH
+          "GOROOT=$root" >> $env:GITHUB_ENV
+          "GOCACHE=$env:RUNNER_TEMP/recovery-cache" >> $env:GITHUB_ENV
+          "CC=gcc" >> $env:GITHUB_ENV
+          "CXX=g++" >> $env:GITHUB_ENV
+          $id | ConvertTo-Json | Set-Content "$reports/candidate-identity.json"
+          $compiler | ConvertTo-Json | Set-Content "$reports/compiler.json"
+          Write-Host "Verified extracted SDK $($id.source) SHA256=$hash; same matched C/C++ compiler"
+
+      - name: Rerun exact failed package non-short, isolated and bounded
+        env:
+          RECOVERY_PACKAGE: ${{ matrix.pkg }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$false
+          $go=Join-Path $env:GOROOT 'bin/go.exe'
+          $log="$env:RECOVERY_REPORTS/package.txt"
+          Write-Host "Running $($env:RECOVERY_PACKAGE): -count=1 -timeout=40m -p=2 -parallel=2 (non-short)"
+          Push-Location "$env:GOROOT/src"
+          try {
+            & $go test -count=1 -p=2 -parallel=2 -timeout=40m -v $env:RECOVERY_PACKAGE *> $log
+            $exit=$LASTEXITCODE
+          } finally { Pop-Location }
+          $skip=@(Select-String -Path $log -Pattern '^\s*--- SKIP:').Count
+          $pass=@(Select-String -Path $log -Pattern '^\s*--- PASS:').Count
+          $fail=@(Select-String -Path $log -Pattern '^\s*--- FAIL:').Count
+          $pkgOk=@(Select-String -Path $log -Pattern ('^ok\s+'+[regex]::Escape($env:RECOVERY_PACKAGE)+'\s+')).Count
+          @("package=$env:RECOVERY_PACKAGE","exit=$exit","pass_events=$pass","skip_events=$skip","fail_events=$fail","package_ok=$pkgOk") | Tee-Object "$env:RECOVERY_REPORTS/package-summary.txt"
+          Get-Content $log -Tail 60
+          if ($exit -ne 0 -or $pkgOk -ne 1 -or $fail -ne 0 -or $pass -eq 0) { throw 'Recovery package failed or did not execute' }
+      - name: Upload exact package evidence
+        if: '!cancelled()'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rng-abi-recovery-${{ matrix.name }}
+          path: ${{ runner.temp }}/recovery-results/
+          if-no-files-found: warn
+
+  remaining:
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GOENV: 'off'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '1'
+      GO_TEST_SHORT: '0'
+      GO_TEST_TIMEOUT_SCALE: '4'
+      GOMAXPROCS: '2'
+    steps:
+      - name: Download exact internal candidate
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: rng-abi-SDK-NOT-QUALIFIED
+          path: ${{ runner.temp }}/candidate-input
+      - name: Verify ZIP and compiler identity, unpack isolated SDK
+        run: |
+          $ErrorActionPreference='Stop'
+          $inputDir=Join-Path $env:RUNNER_TEMP 'candidate-input'
+          $reports=(New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/recovery-results" -Force).FullName
+          "RECOVERY_REPORTS=$reports" >> $env:GITHUB_ENV
+          "RECOVERY_INPUT=$inputDir" >> $env:GITHUB_ENV
+          $id=Get-Content "$inputDir/candidate-identity.json" -Raw | ConvertFrom-Json
+          $zip=Join-Path $inputDir 'go-legacy-win7-rng-abi.windows_amd64.zip'
+          $hash=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($id.source -cne $env:GITHUB_SHA -or $id.src_tree -cne '13d8d9905acc485962964bbc2d66b11a50f8d017' -or $hash -cne $id.sdk_zip_sha256 -or $id.status -cne 'NOT_QUALIFIED') { throw 'Unexpected candidate identity' }
+          $line=(Get-Content "$inputDir/SHA256SUMS" -Raw).Trim()
+          if ($line -cne "$hash *go-legacy-win7-rng-abi.windows_amd64.zip") { throw 'Candidate checksum manifest mismatch' }
+          Expand-Archive $zip "$env:RUNNER_TEMP/recovery-sdk"
+          $root=Join-Path $env:RUNNER_TEMP 'recovery-sdk/go-legacy-win7'
+          $go=Join-Path $root 'bin/go.exe'
+          if ((Get-FileHash $go -Algorithm SHA256).Hash -cne $id.go_sha256 -or (Get-FileHash "$root/src/internal/syscall/windows/zsyscall_windows.go" -Algorithm SHA256).Hash -cne $id.wrapper_sha256) { throw 'Extracted SDK identity mismatch' }
+          $env:GOROOT=$root
+          if ((& $go version).Trim() -cne 'go version go1.27.5 windows/amd64') { throw 'Extracted SDK does not run' }
+          $compiler=Get-Content "$inputDir/compiler.json" -Raw | ConvertFrom-Json
+          if (-not (Test-Path "$($compiler.bin)/gcc.exe") -or -not (Test-Path "$($compiler.bin)/g++.exe") -or (Get-FileHash "$($compiler.bin)/gcc.exe" -Algorithm SHA256).Hash -cne $compiler.gcc_sha256 -or (Get-FileHash "$($compiler.bin)/g++.exe" -Algorithm SHA256).Hash -cne $compiler.gxx_sha256) { throw 'Downstream runner C/C++ compiler differs from paired profile' }
+          $compiler.bin >> $env:GITHUB_PATH
+          "GOROOT=$root" >> $env:GITHUB_ENV
+          "GOCACHE=$env:RUNNER_TEMP/recovery-cache" >> $env:GITHUB_ENV
+          "CC=gcc" >> $env:GITHUB_ENV
+          "CXX=g++" >> $env:GITHUB_ENV
+          $id | ConvertTo-Json | Set-Content "$reports/candidate-identity.json"
+          $compiler | ConvertTo-Json | Set-Content "$reports/compiler.json"
+          Write-Host "Verified extracted SDK $($id.source) SHA256=$hash; same matched C/C++ compiler"
+
+      - name: Inventory all native dist targets and reconcile original package coverage
+        run: |
+          $ErrorActionPreference='Stop'
+          $go=Join-Path $env:GOROOT 'bin/go.exe'
+          $manifest=Get-Content "$env:RECOVERY_INPUT/previous-package-results.tsv"
+          $entries=@($manifest | Where-Object { $_ -notmatch '^#' -and $_ } | ConvertFrom-Csv -Delimiter ([char]9) -Header package,status,detail)
+          if ($entries.Count -ne 745 -or @($entries.package | Select-Object -Unique).Count -ne 745 -or @($entries | Where-Object status -eq 'PASS').Count -ne 363 -or @($entries | Where-Object status -eq 'OK_NO_TESTS').Count -ne 9 -or @($entries | Where-Object status -eq 'NO_TEST_FILES').Count -ne 368 -or @($entries | Where-Object status -eq 'FAIL').Count -ne 5) { throw 'Previous package inventory changed' }
+          $rerun=@('cmd/cgo/internal/swig','cmd/go','cmd/go/internal/verylongtest','cmd/internal/bootstrap_test','cmd/internal/fuzztest')
+          $failed=@($entries | Where-Object status -eq 'FAIL' | ForEach-Object package)
+          if (Compare-Object $rerun $failed) { throw 'Previous failed package set differs from explicitly assigned recovery jobs' }
+          Push-Location "$env:GOROOT/src"
+          try { $all=@(& $go tool dist test -list) ; if ($LASTEXITCODE -ne 0) { throw 'dist list failed' } } finally { Pop-Location }
+          $all=@($all | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          if ($all.Count -ne @($all | Select-Object -Unique).Count) { throw 'Duplicate dist names' }
+          $missing=@($entries.package | Where-Object { $_ -cnotin $all })
+          if ($missing.Count) { throw "Previous package targets missing from native inventory: $($missing -join ', ')" }
+          $remaining=@($all | Where-Object { $_ -cnotin $entries.package })
+          if ($remaining.Count -eq 0 -or ($remaining.Count+745) -ne $all.Count) { throw 'Residual inventory is empty or incomplete' }
+          $all | Set-Content "$env:RECOVERY_REPORTS/dist-all.txt"
+          $remaining | Set-Content "$env:RECOVERY_REPORTS/dist-remaining.txt"
+          $entries | Export-Csv -NoTypeInformation "$env:RECOVERY_REPORTS/previous-745.csv"
+          @("dist_total=$($all.Count)","prior_PASS=363","prior_NO_TESTS=9","prior_NO_TEST_FILES=368","assigned_previous_failures=5","remaining=$($remaining.Count)") | Tee-Object "$env:RECOVERY_REPORTS/inventory-summary.txt"
+      - name: Complete all remaining native dist targets, no omissions
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$false
+          $go=Join-Path $env:GOROOT 'bin/go.exe'
+          $names=@(Get-Content "$env:RECOVERY_REPORTS/dist-remaining.txt")
+          $pattern='^('+ (($names | ForEach-Object {[regex]::Escape($_)}) -join '|') +')$'
+          $log="$env:RECOVERY_REPORTS/dist-remaining-run.txt"
+          Push-Location "$env:GOROOT/src"
+          try {
+            # -k continues to every selected gate despite a failure.
+            & $go tool dist test -k -no-rebuild -v "-run=$pattern" *> $log
+            $exit=$LASTEXITCODE
+          } finally { Pop-Location }
+          $passed=@(Select-String -Path $log -Pattern '^ALL TESTS PASSED \(some were excluded\)$').Count
+          @("remaining_selected=$($names.Count)","exit=$exit","remaining_success_marker=$passed") | Tee-Object "$env:RECOVERY_REPORTS/remaining-summary.txt"
+          Get-Content $log -Tail 100
+          if ($exit -ne 0 -or $passed -ne 1) { throw 'Remaining dist gate did not pass' }
+      - name: Upload residual inventory and native results
+        if: '!cancelled()'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rng-abi-recovery-dist-remaining
+          path: ${{ runner.temp }}/recovery-results/
+          if-no-files-found: warn
+
+  final-gate:
+    if: always()
+    needs: [prepare, heavy, remaining]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Require complete cumulative native qualification
+        env:
+          PREPARE: ${{ needs.prepare.result }}
+          SWIG: ${{ needs.prepare.outputs.swig_status }}
+          HEAVY: ${{ needs.heavy.result }}
+          REMAINING: ${{ needs.remaining.result }}
+        run: |
+          @("prepare=$env:PREPARE","paired_swig=$env:SWIG","four_packages=$env:HEAVY","remaining_dist=$env:REMAINING") | Tee-Object -FilePath "$env:RUNNER_TEMP/gate.txt" >> $env:GITHUB_STEP_SUMMARY
+          if ($env:PREPARE -ne 'success' -or $env:SWIG -ne 'PASS' -or $env:HEAVY -ne 'success' -or $env:REMAINING -ne 'success') { throw 'NOT QUALIFIED; consult per-job evidence' }
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: rng-abi-SDK-NOT-QUALIFIED
+          path: ${{ runner.temp }}/qualified-input
+      - name: Verify same tested SDK ZIP and write qualification record
+        run: |
+          $ErrorActionPreference='Stop'
+          $p=Join-Path $env:RUNNER_TEMP 'qualified-input'
+          $id=Get-Content "$p/candidate-identity.json" -Raw | ConvertFrom-Json
+          $hash=(Get-FileHash "$p/go-legacy-win7-rng-abi.windows_amd64.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($id.source -cne $env:GITHUB_SHA -or $hash -cne $id.sdk_zip_sha256) { throw 'Wrong SDK at final gate' }
+          @('PASS: cumulative complete native Windows x64 Go dist qualification (CGO=1, non-short); first-run package evidence tied to identical SDK source tree; failed packages and remaining inventory recovered. Physical NT6.1 and product recompilation NOT TESTED.',"source=$env:GITHUB_SHA","src_tree=$($id.src_tree)","sdk_zip_sha256=$hash","run=$env:GITHUB_RUN_ID") | Tee-Object "$p/qualification.txt" >> $env:GITHUB_STEP_SUMMARY
+      - name: Upload qualified SDK archive and qualification record (no release)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: go-legacy-win7-rng-abi-windows-amd64-qualified
+          path: |
+            ${{ runner.temp }}/qualified-input/go-legacy-win7-rng-abi.windows_amd64.zip
+            ${{ runner.temp }}/qualified-input/SHA256SUMS
+            ${{ runner.temp }}/qualified-input/candidate-identity.json
+            ${{ runner.temp }}/qualified-input/qualification.txt
+          if-no-files-found: error
