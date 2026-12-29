@@ -1,0 +1,197 @@
+name: Recover precise Go SDK archive and outstanding qualification
+on:
+  push:
+    branches: ['fix/rng-abi']
+    paths: ['.github/workflows/recover-rng-abi-archive.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rng-abi-archive-recovery
+  cancel-in-progress: true
+jobs:
+  repair:
+    if: github.repository == 'syncguy/go-legacy-winxp' && github.ref == 'refs/heads/fix/rng-abi'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GOENV: 'off'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '1'
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: candidate
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: '18169032690'
+          run-id: '52579370090'
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/archive-recovery/input
+      - name: Preserve exact built binaries and add only verified runtime defaults
+        run: |
+          $ErrorActionPreference='Stop'
+          Push-Location candidate
+          try {
+            if ((git rev-parse HEAD) -cne $env:GITHUB_SHA -or (git rev-parse HEAD:src) -cne '13d8d9905acc485962964bbc2d66b11a50f8d017' -or (git rev-parse HEAD:patches) -cne 'a3233171dc15f577f6ec8780dd9b73f478daf262' -or (git rev-parse HEAD:VERSION) -cne '56a18369a14d9876ece2993f179f5218d3156e1b' -or (git rev-parse HEAD:go.env) -cne '6ff2b921d464bc64266c9d84a67a33fb5505d216') { throw 'SDK source changed' }
+          } finally { Pop-Location }
+          $work=Join-Path $env:RUNNER_TEMP 'archive-recovery'
+          $out=(New-Item -ItemType Directory -Path "$work/output" -Force).FullName
+          $inputDir=Join-Path $work 'input'
+          $id=Get-Content "$inputDir/candidate-identity.json" -Raw | ConvertFrom-Json
+          $old=Join-Path $inputDir 'go-legacy-win7-rng-abi.windows_amd64.zip'
+          $new=Join-Path $out 'go-legacy-win7-rng-abi.windows_amd64.zip'
+          if ($id.source -cne '047f46270eae4fcb27368ec9e45466c5f1045910' -or $id.src_tree -cne '13d8d9905acc485962964bbc2d66b11a50f8d017' -or $id.status -cne 'NOT_QUALIFIED' -or $id.sdk_zip_sha256 -cne '5e68e634fda5ea14cb32d76c1e1f436cdc544af803259b054b31ec4d30271d23') { throw 'Wrong original artifact identity' }
+          & python candidate/.github/scripts/rng-abi-archive/repair_archive.py $old $new candidate/go.env "$out/archive-repair.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Archive content verification failed' }
+          $digest=(Get-FileHash $new -Algorithm SHA256).Hash.ToLowerInvariant()
+          $id.sdk_zip_sha256=$digest
+          $id | ConvertTo-Json | Set-Content "$out/candidate-identity.json"
+          "$digest *go-legacy-win7-rng-abi.windows_amd64.zip" | Set-Content "$out/SHA256SUMS"
+          Copy-Item "$inputDir/compiler.json","$inputDir/swig-summary.json","$inputDir/previous-package-results.tsv" $out
+          Expand-Archive $new "$work/sdk"
+          $env:GOROOT=Join-Path $work 'sdk/go-legacy-win7'
+          $go=Join-Path $env:GOROOT 'bin/go.exe'
+          if ((Get-FileHash $go -Algorithm SHA256).Hash -ne $id.go_sha256 -or (Get-FileHash "$env:GOROOT/bin/gofmt.exe" -Algorithm SHA256).Hash -ne 'ca32958c706d520be01f38555dd666c6763efa4489effd039a0befe8063157ab') { throw 'Extracted executable identity changed' }
+          Remove-Item Env:GOPROXY,Env:GOSUMDB,Env:GOEXE -ErrorAction SilentlyContinue
+          $defaults=(& $go env -json GOPROXY GOSUMDB GOEXE GOVERSION GOROOT) | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $defaults.GOPROXY -cne 'https://proxy.golang.org,direct' -or $defaults.GOSUMDB -cne 'sum.golang.org' -or $defaults.GOEXE -cne '.exe' -or $defaults.GOVERSION -cne 'go1.27.5' -or $defaults.GOROOT -ne $env:GOROOT) { throw 'Missing actual SDK defaults' }
+          $defaults | ConvertTo-Json | Tee-Object "$out/defaults.json"
+          & $go version -m $go | Tee-Object "$out/go-version-m.txt"
+          if ($LASTEXITCODE -ne 0) { throw 'Native smoke failed' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rng-abi-SDK-REPAIRED-NOT-QUALIFIED
+          path: ${{ runner.temp }}/archive-recovery/output/
+          if-no-files-found: error
+  targeted:
+    needs: repair
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GOENV: 'off'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '1'
+      GO_TEST_SHORT: '0'
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '35711dac55c85c308bece6f850dd822d48ba9a84'
+          path: baseline-source
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: rng-abi-SDK-REPAIRED-NOT-QUALIFIED
+          path: ${{ runner.temp }}/archive-recovery/input
+      - name: Extract exact repaired archive
+        run: |
+          $ErrorActionPreference='Stop'
+          $work=Join-Path $env:RUNNER_TEMP 'archive-recovery'
+          New-Item -ItemType Directory -Path "$work/reports" -Force | Out-Null
+          $zip="$work/input/go-legacy-win7-rng-abi.windows_amd64.zip"
+          $proof=Get-Content "$work/input/archive-repair.json" -Raw | ConvertFrom-Json
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $proof.repaired -or $proof.original -cne '5e68e634fda5ea14cb32d76c1e1f436cdc544af803259b054b31ec4d30271d23' -or $proof.status -cne 'NOT_QUALIFIED') { throw 'Wrong archive' }
+          Expand-Archive $zip "$work/sdk"
+      - name: Execute only sixteen outstanding script cases
+        run: '& candidate/.github/scripts/rng-abi-archive/targeted.ps1'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: '!cancelled()'
+        with:
+          name: rng-abi-archive-targeted-evidence
+          path: ${{ runner.temp }}/archive-recovery/reports/
+          if-no-files-found: warn
+  fips:
+    needs: repair
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GOENV: 'off'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '1'
+      GO_TEST_SHORT: '0'
+      GO_TEST_TIMEOUT_SCALE: '4'
+      GOMAXPROCS: '2'
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: rng-abi-SDK-REPAIRED-NOT-QUALIFIED
+          path: ${{ runner.temp }}/archive-recovery/input
+      - name: Run only seven previously failing named FIPS dist groups
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$false
+          $work=Join-Path $env:RUNNER_TEMP 'archive-recovery'
+          $reports=(New-Item -ItemType Directory -Path "$work/reports" -Force).FullName
+          $zip="$work/input/go-legacy-win7-rng-abi.windows_amd64.zip"
+          $proof=Get-Content "$work/input/archive-repair.json" -Raw | ConvertFrom-Json
+          $id=Get-Content "$work/input/candidate-identity.json" -Raw | ConvertFrom-Json
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $proof.repaired -or $proof.original -cne '5e68e634fda5ea14cb32d76c1e1f436cdc544af803259b054b31ec4d30271d23') { throw 'Wrong archive' }
+          Expand-Archive $zip "$work/sdk"
+          $env:GOROOT=Join-Path $work 'sdk/go-legacy-win7'
+          $go=Join-Path $env:GOROOT 'bin/go.exe'
+          if ((Get-FileHash $go -Algorithm SHA256).Hash -ne $id.go_sha256) { throw 'Wrong go binary' }
+          $compiler=Get-Content "$work/input/compiler.json" -Raw | ConvertFrom-Json
+          if ((Get-FileHash "$($compiler.bin)/gcc.exe" -Algorithm SHA256).Hash -ne $compiler.gcc_sha256 -or (Get-FileHash "$($compiler.bin)/g++.exe" -Algorithm SHA256).Hash -ne $compiler.gxx_sha256) { throw 'C/C++ toolchain differs' }
+          $env:PATH=$compiler.bin+';'+$env:PATH
+          $env:CC='gcc'; $env:CXX='g++'
+          $env:GOCACHE=Join-Path $env:RUNNER_TEMP 'fips-cache'
+          Remove-Item Env:GOPROXY,Env:GOSUMDB -ErrorAction SilentlyContinue
+          if ((& $go env GOPROXY).Trim() -cne 'https://proxy.golang.org,direct' -or (& $go env GOSUMDB).Trim() -cne 'sum.golang.org') { throw 'Invalid runtime defaults' }
+          $names=@('crypto/...:gofips140','crypto/...:gofips140-v1.0.0-c2097c7c','crypto/...:gofips140-v1.26.0-cd900eea','crypto/...:gofips140-certified','crypto/...:gofips140-inprocess','crypto/...:gofips140-v1.0.0','crypto/...:gofips140-v1.26.0')
+          $names | Set-Content "$reports/dist-selected.txt"
+          Push-Location "$env:GOROOT/src"
+          try {
+            $all=@(& $go tool dist test -list)
+            if ($LASTEXITCODE -ne 0 -or @($names | Where-Object { $_ -cnotin $all }).Count) { throw 'Unexpected dist inventory' }
+            $pattern='^('+ (($names | ForEach-Object {[regex]::Escape($_)}) -join '|') +')$'
+            & $go tool dist test -k -no-rebuild -v "-run=$pattern" *> "$reports/dist-fips.txt"
+            $code=$LASTEXITCODE
+          } finally { Pop-Location }
+          $pass=@(Select-String -Path "$reports/dist-fips.txt" -Pattern '^ALL TESTS PASSED \(some were excluded\)$').Count
+          @("selected=7","exit=$code","success_marker=$pass") | Tee-Object "$reports/dist-summary.txt"
+          Get-Content "$reports/dist-fips.txt" -Tail 70
+          if ($code -ne 0 -or $pass -ne 1) { throw 'FIPS residual qualification failed' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: '!cancelled()'
+        with:
+          name: rng-abi-archive-fips-evidence
+          path: ${{ runner.temp }}/archive-recovery/reports/
+          if-no-files-found: warn
+  final-gate:
+    if: always()
+    needs: [repair, targeted, fips]
+    runs-on: windows-latest
+    steps:
+      - name: Strict final result; baseline SWIG LTO failure remains
+        shell: pwsh
+        run: |
+          @('Archive repair: ${{ needs.repair.result }}','Targeted scripts: ${{ needs.targeted.result }}','Seven FIPS groups: ${{ needs.fips.result }}','SWIG LTO: BASELINE_FAILURE (same baseline/candidate; GCC 15.2.0)','Overall: NOT QUALIFIED; no release or promotion') | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          throw 'Full gate cannot accept an unresolved SWIG baseline failure'
