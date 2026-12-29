@@ -6,7 +6,9 @@ The runtime and crypto/rand get random numbers from ProcessPrng since
 Go 1.22 and 1.21.5 (CL 536235, commit 693def1). Windows 8 added it.
 
 Let programs start on Windows 7, which has no ProcessPrng. Use RtlGenRandom
-where ProcessPrng is missing.
+where ProcessPrng is missing. RtlGenRandom returns an 8-bit BOOLEAN:
+use an explicit generator fail condition so upper register bits cannot hide
+failure. Keep the generated wrapper in sync with its declaration.
 
 	                       before                 after
 	-----------------------------------------------------------------------
@@ -66,10 +68,10 @@ index 91f1490c..651f4141 100644
  }
 diff --git a/src/crypto/internal/sysrand/rand_windows_test.go b/src/crypto/internal/sysrand/rand_windows_test.go
 new file mode 100644
-index 00000000..f4f49c5b
+index 00000000..84880696
 --- /dev/null
 +++ b/src/crypto/internal/sysrand/rand_windows_test.go
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,55 @@
 +// Copyright 2014 The Go Authors. All rights reserved.
 +// Use of this source code is governed by a BSD-style
 +// license that can be found in the LICENSE file.
@@ -78,6 +80,7 @@ index 00000000..f4f49c5b
 +
 +import (
 +	"bytes"
++	"errors"
 +	"testing"
 +)
 +
@@ -98,15 +101,41 @@ index 00000000..f4f49c5b
 +		t.Errorf("incorrect batch result: got %x, want %x", p, expected)
 +	}
 +}
++
++func TestBatchedStopsOnError(t *testing.T) {
++	wantErr := errors.New("synthetic RNG failure")
++	p := bytes.Repeat([]byte{0xA5}, 13)
++	calls := 0
++	fillBatched := batched(func(b []byte) error {
++		calls++
++		if calls == 2 {
++			return wantErr
++		}
++		for i := range b {
++			b[i] = 0x5A
++		}
++		return nil
++	}, 5)
++	if err := fillBatched(p); !errors.Is(err, wantErr) {
++		t.Fatalf("got error %v, want %v", err, wantErr)
++	}
++	if calls != 2 {
++		t.Fatalf("got %d calls, want 2", calls)
++	}
++	want := append(bytes.Repeat([]byte{0x5A}, 5), bytes.Repeat([]byte{0xA5}, 8)...)
++	if !bytes.Equal(p, want) {
++		t.Errorf("got %x, want %x (no write after failure)", p, want)
++	}
++}
 diff --git a/src/internal/syscall/windows/syscall_windows.go b/src/internal/syscall/windows/syscall_windows.go
-index a6806c32..d1e4e07b 100644
+index a6806c32..74bd323c 100644
 --- a/src/internal/syscall/windows/syscall_windows.go
 +++ b/src/internal/syscall/windows/syscall_windows.go
 @@ -423,6 +423,12 @@ func ErrorLoadingGetTempPath2() error {
  
  //sys	ProcessPrng(buf []byte) (err error) = bcryptprimitives.ProcessPrng
  
-+//sys	RtlGenRandom(buf []byte) (err error) = advapi32.SystemFunction036
++//sys	RtlGenRandom(buf []byte) (err error) [failretval&0xff==0] = advapi32.SystemFunction036
 +
 +func ErrorLoadingProcessPrng() error {
 +	return procProcessPrng.Find()
@@ -116,7 +145,7 @@ index a6806c32..d1e4e07b 100644
  	NextEntryOffset uint32
  	FileIndex       uint32
 diff --git a/src/internal/syscall/windows/zsyscall_windows.go b/src/internal/syscall/windows/zsyscall_windows.go
-index 5bc228e6..472f4fb0 100644
+index 5bc228e6..4a498321 100644
 --- a/src/internal/syscall/windows/zsyscall_windows.go
 +++ b/src/internal/syscall/windows/zsyscall_windows.go
 @@ -65,6 +65,7 @@ var (
@@ -137,7 +166,7 @@ index 5bc228e6..472f4fb0 100644
 +		_p0 = &buf[0]
 +	}
 +	r1, _, e1 := syscall.SyscallN(procSystemFunction036.Addr(), uintptr(unsafe.Pointer(_p0)), uintptr(len(buf)))
-+	if r1 == 0 {
++	if r1&0xff == 0 {
 +		err = errnoErr(e1)
 +	}
 +	return
