@@ -290,7 +290,7 @@ func RtlGenRandom(buf []byte) (err error) {
 		_p0 = &buf[0]
 	}
 	r1, _, e1 := syscall.SyscallN(procSystemFunction036.Addr(), uintptr(unsafe.Pointer(_p0)), uintptr(len(buf)))
-	if r1 == 0 {
+	if r1&0xff == 0 {
 		err = errnoErr(e1)
 	}
 	return
