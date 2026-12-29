@@ -427,7 +427,7 @@ func ErrorLoadingGetTempPath2() error {
 
 //sys	ProcessPrng(buf []byte) (err error) = bcryptprimitives.ProcessPrng
 
-//sys	RtlGenRandom(buf []byte) (err error) = advapi32.SystemFunction036
+//sys	RtlGenRandom(buf []byte) (err error) [failretval&0xff==0] = advapi32.SystemFunction036
 
 func ErrorLoadingProcessPrng() error {
 	return procProcessPrng.Find()
