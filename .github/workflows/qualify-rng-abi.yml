@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   qualify:
-    if: github.repository == 'syncguy/go-legacy-winxp' && github.ref == 'refs/heads/fix/rng-abi'
+    if: github.repository == 'syncguy/go-legacy-winxp' && github.ref == 'refs/heads/fix/rng-abi' && !contains(github.event.head_commit.message, '[packaging-recipe-only]')
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -217,9 +217,10 @@ jobs:
           foreach ($dir in @('api','bin','doc','lib','misc','pkg','src','test')) {
             if (Test-Path $dir) { Copy-Item -LiteralPath $dir -Destination $stage.FullName -Recurse }
           }
-          foreach ($file in @('LICENSE','PATENTS','VERSION','README.md','SECURITY.md','CONTRIBUTING.md')) {
+          foreach ($file in @('LICENSE','PATENTS','VERSION','go.env','README.md','SECURITY.md','CONTRIBUTING.md')) {
             if (Test-Path $file) { Copy-Item -LiteralPath $file -Destination $stage.FullName }
           }
+          if ((Get-FileHash 'go.env' -Algorithm SHA256).Hash -cne (Get-FileHash "$($stage.FullName)/go.env" -Algorithm SHA256).Hash) { throw 'SDK root go.env mismatch' }
           if ((Get-ChildItem -Path $stage.FullName -Recurse -Filter 'legacy_rng_abi_*_test.go')) { throw 'Synthetic test hook would leak into SDK package' }
           $sdkZip = Join-Path $env:RNG_WORK 'go-legacy-win7-rng-abi.windows_amd64.zip'
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -228,7 +229,7 @@ jobs:
           "$digest *$(Split-Path $sdkZip -Leaf)" | Tee-Object "$env:RNG_WORK/SHA256SUMS"
           $archive = [IO.Compression.ZipFile]::OpenRead($sdkZip)
           try {
-            foreach ($entry in @('go-legacy-win7/bin/go.exe','go-legacy-win7/bin/gofmt.exe','go-legacy-win7/src/internal/syscall/windows/zsyscall_windows.go')) {
+            foreach ($entry in @('go-legacy-win7/go.env','go-legacy-win7/bin/go.exe','go-legacy-win7/bin/gofmt.exe','go-legacy-win7/src/internal/syscall/windows/zsyscall_windows.go')) {
               if (-not $archive.GetEntry($entry)) { throw "SDK ZIP missing $entry" }
             }
           } finally { $archive.Dispose() }
